@@ -18,7 +18,9 @@
 #include <signal.h>
 #include <assert.h>
 #include <sys/time.h>
+
 #include "TinyFrame.h"
+#include "qrc_msg_management.h"
 
 /* qrc control pipe id */
 #define QRC_CONTROL_PIPE_ID 0
@@ -57,19 +59,6 @@ typedef struct qrc_frame
   uint8_t receiver_id : 6;
 } qrc_frame;
 
-typedef struct qrc_pipe_s
-{
-  char            pipe_name[10];
-  pthread_cond_t  pipe_cond;
-  pthread_mutex_t pipe_mutex;
-  volatile bool   is_pipe_timeout_busy; /* true: bus timeout in use */
-  uint8_t         pipe_id;
-  uint8_t         peer_pipe_id;
-  bool            pipe_ready;
-  void (*cb)(struct qrc_pipe_s *pipe, void *data, size_t len, bool response);
-} qrc_pipe_s;
-
-typedef void (*qrc_msg_cb)(struct qrc_pipe_s *pipe, void *data, size_t len, bool response);
 typedef struct qrc_thread_pool_s *qrc_thread_pool;
 
 struct qrc_msg_cb_args_s

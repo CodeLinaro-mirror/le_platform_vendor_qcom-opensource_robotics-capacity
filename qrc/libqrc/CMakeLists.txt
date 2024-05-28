@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(libqrc)
+project(qrc)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)
@@ -29,9 +29,6 @@ include_directories(
   ${INCLUDE_DIRS}
 )
 
-# find dependencies
-find_package(ament_cmake REQUIRED)
-
 set(LIBQRC_SRCS
   protocol/qrc_msg_management.c
   protocol/qrc/qrc.c
@@ -42,13 +39,19 @@ set(LIBQRC_SRCS
 add_library(${PROJECT_NAME} SHARED
   ${LIBQRC_SRCS}
 )
+target_link_libraries(${PROJECT_NAME} qrc_udriver)
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
   QRC_RB5
 )
 
+set(EXPORT_INCLUDE_DIRS
+  include/app_msg/
+  include/module/
+)
+
 install(
-  DIRECTORY ${INCLUDE_DIRS}
+  DIRECTORY ${EXPORT_INCLUDE_DIRS}
   DESTINATION include
 )
 
@@ -61,18 +64,3 @@ install(
   INCLUDES DESTINATION include
 )
 
-ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-# ament_export_dependencies(some_dependency)
-
-if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # uncomment the line when a copyright and license is not present in all source files
-  #set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # uncomment the line when this package is not in a git repo
-  #set(ament_cmake_cpplint_FOUND TRUE)
-  ament_lint_auto_find_test_dependencies()
-endif()
-
-ament_package()

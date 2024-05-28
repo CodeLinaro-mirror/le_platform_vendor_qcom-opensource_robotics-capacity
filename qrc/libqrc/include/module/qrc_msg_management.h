@@ -5,11 +5,30 @@
 #ifndef __QRC_MSG_MANAGEMENT_H
 #define __QRC_MSG_MANAGEMENT_H
 
-#include "qrc.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <unistd.h>
+#include <errno.h>
+#include <pthread.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+
+typedef void (*qrc_msg_cb)(struct qrc_pipe_s *pipe, void *data, size_t len, bool response);
+
+typedef struct qrc_pipe_s
+{
+  char            pipe_name[10];
+  pthread_cond_t  pipe_cond;
+  pthread_mutex_t pipe_mutex;
+  volatile bool   is_pipe_timeout_busy; /* true: bus timeout in use */
+  uint8_t         pipe_id;
+  uint8_t         peer_pipe_id;
+  bool            pipe_ready;
+  void (*cb)(struct qrc_pipe_s *pipe, void *data, size_t len, bool response);
+} qrc_pipe_s;
 
 enum qrc_write_status_e
 {

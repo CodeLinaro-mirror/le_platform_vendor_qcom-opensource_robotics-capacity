@@ -5,6 +5,7 @@
  *
  ****************************************************************************/
 #include "qrc.h"
+#include "qti_qrc_udriver.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -50,8 +51,11 @@ static struct qrc_s g_qrc;
 #  define QRC_IOC_MAGIC  'q'
 #  define QRC_FIONREAD   _IO(QRC_IOC_MAGIC, 5)
 #  define QRC_RESET_MCB  _IO(QRC_IOC_MAGIC, 2)
-#  define QRC_FD         ("/dev/qrc")
+#  define QRC_FD         ("/dev/ttyHS1")
 #  define QRC_BOOT_APP   '2'
+#  define QRC_GPIOCHIP   ("/dev/gpiochip0")
+#  define QRC_RESETGPIO  168
+#  define QRC_MAX_READ_SIZE  1024
 #endif
 
 #ifdef QRC_MCB
@@ -83,7 +87,11 @@ static int  qrc_lock_start_timeout(bool *timeout);
 void TF_WriteImpl(TinyFrame *tf, const uint8_t *buff, uint32_t len)
 {
   uint32_t write_cnt = 0;
+#ifdef QRC_RB5
+  write_cnt          = qrc_udriver_write(g_qrc.fd, buff, len);
+#else // QRC_MCB
   write_cnt          = write(g_qrc.fd, buff, len);
+#endif
   if (write_cnt != len)
     {
       printf("ERROR: Write failed!\n");
@@ -638,6 +646,19 @@ static void qrc_lock_stop_timeout(void)
  ****************************************************************************/
 static void *read_thread(void *args)
 {
+#ifdef QRC_RB5
+  while (1)
+    {
+      uint8_t buf[QRC_MAX_READ_SIZE];
+      ssize_t      read_len = qrc_udriver_read(g_qrc.fd, (char *)buf, sizeof(buf));
+      if (read_len > 0) {
+        TF_Accept(g_qrc.tf, (uint8_t *)buf, (uint32_t)read_len);
+      }
+      else {
+        usleep(100);
+      }
+    }
+#else //QRC_MCB
   int readable_len;
   while (1)
     {
@@ -660,6 +681,7 @@ static void *read_thread(void *args)
       else
         usleep(100);
     }
+#endif
 }
 
 /****************************************************************************
@@ -694,13 +716,13 @@ static int qrc_hardware_sync(int qrc_fd)
 
 #ifdef QRC_RB5
   /* reset MCB */
-  ioctl(qrc_fd, QRC_RESET_MCB);
+  qrc_mcb_reset(QRC_GPIOCHIP, QRC_RESETGPIO);
   sleep(2);
 
   /* Boot APP */
   char mcb_boot_app = QRC_BOOT_APP;
 
-  write_cnt = write(qrc_fd, &mcb_boot_app, 1);
+  write_cnt = qrc_udriver_write(qrc_fd, &mcb_boot_app, 1);
   if (write_cnt != 1)
     {
       printf("ERROR: qrc bus write failed!\n");
@@ -710,42 +732,31 @@ static int qrc_hardware_sync(int qrc_fd)
 
   while (try > 0)
     {
-      try
-        --;
+      try--;
       sleep(1);
-      if (ioctl(qrc_fd, QRC_FIONREAD, &readable_len) < 0)
-        {
-          printf("\nERROR: qrc get readable size fail!\n");
-          close(qrc_fd);
-          return -1;
-        }
 
-      if (readable_len >= 3)
-        {
-          char *buf      = malloc(readable_len * sizeof(char));
-          int   read_len = read(qrc_fd, buf, readable_len);
-          if (read_len >= 3)
-            {
-              int count = 0;
-              while (count <= (read_len - 2))
-                {
-                  if (buf[count] == 'O' && buf[count + 1] == 'K')
-                    {
-                      write_cnt = write(qrc_fd, ack, sizeof(ack));
-                      if (write_cnt != sizeof(ack))
-                        {
-                          printf("ERROR: qrc bus write SYNC MSG failed!\n");
-                          close(qrc_fd);
-                          return -1;
-                        }
-                      printf("DEBUG: qrc bus SYNC done\n");
-                      return 0;
-                    }
-                  count = count + 1;
-                }
-            }
-          free(buf);
-        }
+      char buf[QRC_MAX_READ_SIZE];
+      ssize_t read_len = qrc_udriver_read(qrc_fd, buf, sizeof(buf));
+      if (read_len >= 3)
+      {
+        int count = 0;
+        while (count <= (read_len - 2))
+          {
+            if (buf[count] == 'O' && buf[count + 1] == 'K')
+              {
+                write_cnt = qrc_udriver_write(qrc_fd, ack, sizeof(ack));
+                if (write_cnt != sizeof(ack))
+                  {
+                    printf("ERROR: qrc bus write SYNC MSG failed!\n");
+                    qrc_udriver_close(qrc_fd);
+                    return -1;
+                  }
+                printf("DEBUG: qrc bus SYNC done\n");
+                return 0;
+              }
+            count = count + 1;
+          }
+      }
       printf("INFO: qrc bus write SYNC try = %d \n", try);
     }
 
@@ -808,7 +819,11 @@ static int qrc_hardware_sync(int qrc_fd)
  ****************************************************************************/
 bool qrc_init(void)
 {
+#ifdef QRC_RB5
+  g_qrc.fd = qrc_udriver_open(QRC_FD);
+#else
   g_qrc.fd = open(QRC_FD, O_RDWR);
+#endif
   if (-1 == g_qrc.fd)
     {
       printf("ERROR: %s open failed!\n", QRC_FD);
@@ -874,7 +889,7 @@ bool qrc_destroy(void)
 
 #ifdef QRC_RB5
   /* reset MCB */
-  ioctl(g_qrc.fd, QRC_RESET_MCB);
+  qrc_mcb_reset(QRC_GPIOCHIP, QRC_RESETGPIO);
 #endif
 
   return close(g_qrc.fd) == 0;
