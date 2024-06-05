@@ -9,12 +9,12 @@
 #include <memory>
 #include <mutex>
 
+#include "qrb_robot_base_manager/exception.hpp"
 #include "qrc_msg_management.h"
-#include "qti_amr_robot_base/exception.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum class MotionMode
 {
@@ -25,10 +25,20 @@ enum class MotionMode
   driver_error,  // TODO(remove) only for test
 };
 
+enum class MotionExceptionType
+{
+  OVER_POWER = 1,
+  LACK_POWER,
+  OVER_LOAD,
+  EEPROM_ERR,
+  ENCODER_ERR,
+  OTHER_ERR
+};
+
 class MotionException : public Exception
 {
 public:
-  MotionException() : Exception(ExceptionType::motion) {}
+  MotionException();
 };
 
 class MotionManager
@@ -37,13 +47,13 @@ private:
   MotionManager();
 
 public:
-  MotionManager(const MotionManager&) = delete;
-  MotionManager& operator=(const MotionManager&) = delete;
-  MotionManager(const MotionManager&&) = delete;
-  MotionManager& operator=(const MotionManager&&) = delete;
+  MotionManager(const MotionManager &) = delete;
+  MotionManager & operator=(const MotionManager &) = delete;
+  MotionManager(const MotionManager &&) = delete;
+  MotionManager & operator=(const MotionManager &&) = delete;
 
-  static MotionManager& get_instance();
-  static void qrc_message_handle(void* data);
+  static MotionManager & get_instance();
+  static void qrc_message_handle(void * data);
 
   /// set robot base speed, must in spped control mode
   ///
@@ -67,12 +77,12 @@ public:
   // TODO(remove) only for test
   bool set_emergency(bool enable);
 
-  bool set_control_mode(const MotionMode& mode);
+  bool set_motion_mode(const MotionMode & mode);
 
-  void register_exception_callback(std::function<void(const MotionException&)>);
+  void register_exception_callback(std::function<void(const MotionException &)>);
 
 private:
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::mutex msg_mtx_;
   std::condition_variable msg_cond_;
   bool set_position_ack_ = false;
@@ -83,10 +93,10 @@ private:
   MotionMode control_mode_{ MotionMode::speed };
   // TODO(remove) only for test
   bool set_emergency_result_ = false;
-  std::function<void(const MotionException&)> excption_cb_;
+  std::function<void(const MotionException &)> exception_cb_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__MOTION_MANAGER_HPP_

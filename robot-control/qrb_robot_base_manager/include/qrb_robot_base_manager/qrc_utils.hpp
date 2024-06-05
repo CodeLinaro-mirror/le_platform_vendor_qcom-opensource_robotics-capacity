@@ -8,17 +8,17 @@
 
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 class QrcUtils
 {
 public:
-  static bool send_message(struct qrc_pipe_s* pipe, void* data, size_t len, bool ack = true);
-  static void dump_message(void* data, size_t len);
+  static bool send_message(struct qrc_pipe_s * pipe, void * data, size_t len, bool ack = true);
+  static void dump_message(void * data, size_t len);
 };
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__QRC_UTILS_HPP_

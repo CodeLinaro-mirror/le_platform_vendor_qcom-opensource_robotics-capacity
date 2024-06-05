@@ -1,15 +1,15 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
 #include <iostream>
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
-bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, bool ack)
+bool QrcUtils::send_message(struct qrc_pipe_s * pipe, void * data, size_t len, bool ack)
 {
   if (pipe == nullptr) {
     std::cerr << "qrc pipe is null" << std::endl;
@@ -17,9 +17,9 @@ bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, boo
   }
 
   std::cout << "QrcUtils send message, pipe id: " << (int)pipe->pipe_id
-            << ", message type: " << *(int*)data << ", len: " << len << std::endl;
+            << ", message type: " << *(int *)data << ", len: " << len << std::endl;
 
-  auto status = qrc_write(pipe, (uint8_t*)data, len, ack);
+  auto status = qrc_write(pipe, (uint8_t *)data, len, ack);
   if (status == qrc_write_status_e::SUCCESS) {
     return true;
   }
@@ -36,7 +36,7 @@ bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, boo
   return false;
 }
 
-void QrcUtils::dump_message(void* data, size_t len)
+void QrcUtils::dump_message(void * data, size_t len)
 {
   if (data == nullptr) {
     return;
@@ -45,11 +45,11 @@ void QrcUtils::dump_message(void* data, size_t len)
     if (i % 16 == 0 && i > 0) {
       std::cout << std::endl;
     }
-    int b = static_cast<uint8_t*>(data)[i];
+    int b = static_cast<uint8_t *>(data)[i];
     std::cout << std::hex << b << " ";
   }
   std::cout << std::dec << std::endl;
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

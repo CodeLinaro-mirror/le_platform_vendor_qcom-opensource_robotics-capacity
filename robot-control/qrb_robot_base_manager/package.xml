@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>qti_amr_robot_base</name>
+  <name>qrb_robot_base_manager</name>
   <version>1.0.0</version>
-  <description>AMR robot base control library</description>
+  <description>Robot base control library</description>
   <maintainer email="quic_penwang@quicinc.com">Peng Wang</maintainer>
   <license>BSD-3-Clause-Clear</license>
 

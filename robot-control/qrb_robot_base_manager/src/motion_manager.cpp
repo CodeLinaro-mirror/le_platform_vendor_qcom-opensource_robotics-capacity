@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/motion_manager.hpp"
+#include "qrb_robot_base_manager/motion_manager.hpp"
 
 #include <iostream>
 #include <memory>
@@ -9,12 +9,24 @@
 #include <utility>
 
 #include "motion_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
+MotionException::MotionException() : Exception(ExceptionType::motion)
+{
+  init_exception_messages({
+      { static_cast<int>(MotionExceptionType::OVER_POWER), "MOTOR_OVERVOLTAGE" },
+      { static_cast<int>(MotionExceptionType::LACK_POWER), "MOTOR_UNDERVOLTAGE" },
+      { static_cast<int>(MotionExceptionType::OVER_LOAD), "MOTOR_OVERLOAD" },
+      { static_cast<int>(MotionExceptionType::EEPROM_ERR), "MOTOR_EEPROM_ERR" },
+      { static_cast<int>(MotionExceptionType::ENCODER_ERR), "MOTOR_ENCODER_ERR" },
+      { static_cast<int>(MotionExceptionType::OTHER_ERR), "MOTOR_OTHER_ERR" },
+  });
+}
+
 MotionManager::MotionManager()
 {
   pipe_ = qrc_get_pipe(MOTION_PIPE);
@@ -22,23 +34,24 @@ MotionManager::MotionManager()
     std::cerr << "get qrc pipe: " << MOTION_PIPE << " failed" << std::endl;
     return;
   }
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
 }
 
-MotionManager& MotionManager::get_instance()
+MotionManager & MotionManager::get_instance()
 {
   static MotionManager instance;
   return instance;
 }
 
-void MotionManager::qrc_message_handle(void* data)
+void MotionManager::qrc_message_handle(void * data)
 {
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
 
-  auto msg = static_cast<struct motion_control_msg_s*>(data);
+  auto msg = static_cast<struct motion_control_msg_s *>(data);
+  MotionException exception{};
 
   switch (msg->msg_type) {
     case control_msg_type_e::SWITCH_MODE:
@@ -59,7 +72,13 @@ void MotionManager::qrc_message_handle(void* data)
       std::cout << "MotionManager: set emergency result: " << msg->data.emergency << std::endl;
       break;
     case control_msg_type_e::MOTOR_DRIVER_STATUS:
-      std::cout << "MotionManager: motor driver error: " << msg->data.motor_driver_status << std::endl;
+      std::cout << "MotionManager: motor driver exception: " << msg->data.motor_driver_status
+                << std::endl;
+      exception.set_id(msg->data.motor_driver_status);
+      exception.set_message(exception.get_exception_messages(msg->data.motor_driver_status));
+      if (get_instance().exception_cb_) {
+        get_instance().exception_cb_(exception);
+      }
       break;
     default:
       std::cerr << "MotionManager: qrc message not valid, type: " << msg->msg_type << std::endl;
@@ -146,7 +165,7 @@ bool MotionManager::set_emergency(bool enable)
   return set_emergency_result_;
 }
 
-bool MotionManager::set_control_mode(const MotionMode& mode)
+bool MotionManager::set_motion_mode(const MotionMode & mode)
 {
   motion_control_msg_s msg{};
   msg.msg_type = control_msg_type_e::SWITCH_MODE;
@@ -163,10 +182,10 @@ bool MotionManager::set_control_mode(const MotionMode& mode)
   return true;
 }
 
-void MotionManager::register_exception_callback(std::function<void(const MotionException&)> cb)
+void MotionManager::register_exception_callback(std::function<void(const MotionException &)> cb)
 {
-  excption_cb_ = std::move(cb);
+  exception_cb_ = std::move(cb);
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

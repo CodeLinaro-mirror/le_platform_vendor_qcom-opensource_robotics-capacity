@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(qti_amr_robot_base)
+project(qrb_robot_base_manager)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)
@@ -17,16 +17,9 @@ endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(ENABLE_TEST "Enable test specific functions" OFF)
-if(ENABLE_TEST)
-  add_definitions(-DENABLE_TEST)
-endif()
-
-include_directories(include)
-
-# find dependencies
-find_package(ament_cmake REQUIRED)
-find_package(libqrc REQUIRED)
+include_directories(
+  include/
+)
 
 add_library(${PROJECT_NAME} SHARED
   src/qrc_utils.cpp
@@ -42,9 +35,7 @@ add_library(${PROJECT_NAME} SHARED
   src/exception.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  libqrc
-)
+target_link_libraries(${PROJECT_NAME} qrc)
 
 install(
   DIRECTORY include/
@@ -60,18 +51,4 @@ install(
   INCLUDES DESTINATION include
 )
 
-ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(libqrc)
 
-if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  # the following line skips the linter which checks for copyrights
-  # uncomment the line when a copyright and license is not present in all source files
-  #set(ament_cmake_copyright_FOUND TRUE)
-  # the following line skips cpplint (only works in a git repo)
-  # uncomment the line when this package is not in a git repo
-  #set(ament_cmake_cpplint_FOUND TRUE)
-  ament_lint_auto_find_test_dependencies()
-endif()
-
-ament_package()

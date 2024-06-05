@@ -10,9 +10,9 @@
 #include "config_msg.h"
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum class CarModel
 {
@@ -84,25 +84,25 @@ private:
   ParameterManager();
 
 public:
-  ParameterManager(const ParameterManager&) = delete;
-  ParameterManager& operator=(const ParameterManager&) = delete;
-  ParameterManager(const ParameterManager&&) = delete;
-  ParameterManager& operator=(const ParameterManager&&) = delete;
+  ParameterManager(const ParameterManager &) = delete;
+  ParameterManager & operator=(const ParameterManager &) = delete;
+  ParameterManager(const ParameterManager &&) = delete;
+  ParameterManager & operator=(const ParameterManager &&) = delete;
 
-  static ParameterManager& get_instance();
+  static ParameterManager & get_instance();
 
-  bool set_car_parameter(const CarParameter& param);
-  bool set_motion_parameter(const MotionParameter& param);
-  bool set_scale_parameter(const ScaleParameter& param);
-  bool set_sensor_parameter(const SensorParameter& param);
-  bool set_remote_controller_parameter(const RemoteControllerParameter& param);
-  bool set_obstacle_avoidance_parameter(const ObstacleAvoidanceParameter& param);
+  bool set_car_parameter(const CarParameter & param);
+  bool set_motion_parameter(const MotionParameter & param);
+  bool set_scale_parameter(const ScaleParameter & param);
+  bool set_sensor_parameter(const SensorParameter & param);
+  bool set_remote_controller_parameter(const RemoteControllerParameter & param);
+  bool set_obstacle_avoidance_parameter(const ObstacleAvoidanceParameter & param);
   bool apply_parameters();
 
 private:
-  static void qrc_message_handle(struct qrc_pipe_s* pipe, void* data, std::size_t len, bool resp);
+  static void qrc_message_handle(struct qrc_pipe_s * pipe, void * data, std::size_t len, bool resp);
 
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::mutex config_msg_mtx_;
   std::condition_variable config_msg_cond_;
   bool apply_msg_received_ = false;
@@ -110,7 +110,7 @@ private:
   struct config_apply_s apply_result_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__PARAMETER_MANAGER_HPP_

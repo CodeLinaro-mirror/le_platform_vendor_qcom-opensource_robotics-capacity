@@ -1,22 +1,22 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/time_manager.hpp"
+#include "qrb_robot_base_manager/time_manager.hpp"
 
 #include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
 
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 #include "qrc_msg_management.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
 #include "time_sync_msg.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
-struct timespec operator+(const timespec& lhs, const timespec& rhs)
+struct timespec operator+(const timespec & lhs, const timespec & rhs)
 {
   timespec result;
   result.tv_sec = lhs.tv_sec + rhs.tv_sec;
@@ -28,7 +28,7 @@ struct timespec operator+(const timespec& lhs, const timespec& rhs)
   return result;
 }
 
-timespec operator-(const timespec& lhs, const timespec& rhs)
+timespec operator-(const timespec & lhs, const timespec & rhs)
 {
   timespec result;
   result.tv_sec = lhs.tv_sec - rhs.tv_sec;
@@ -40,7 +40,7 @@ timespec operator-(const timespec& lhs, const timespec& rhs)
   return result;
 }
 
-std::ostream& operator<<(std::ostream& os, const timespec& ts)
+std::ostream & operator<<(std::ostream & os, const timespec & ts)
 {
   os << "sec = " << ts.tv_sec << ", nsec = " << ts.tv_nsec;
   return os;
@@ -56,16 +56,16 @@ TimeManager::TimeManager()
   qrc_register_message_cb(pipe_, &TimeManager::qrc_message_handle);
 }
 
-TimeManager& TimeManager::get_instance()
+TimeManager & TimeManager::get_instance()
 {
   static TimeManager instance;
   return instance;
 }
 
-void TimeManager::qrc_message_handle(qrc_pipe_s*, void* data, std::size_t, bool)
+void TimeManager::qrc_message_handle(qrc_pipe_s *, void * data, std::size_t, bool)
 {
   std::unique_lock<std::mutex> lock(get_instance().time_sync_mtx_);
-  auto message = static_cast<struct time_sync_msg_s*>(data);
+  auto message = static_cast<struct time_sync_msg_s *>(data);
   switch (message->type) {
     case time_sync_msg_type_e::TIME_LOOP: {
       get_instance().time_loop_received_ = true;
@@ -101,7 +101,7 @@ bool TimeManager::test_transport_latency()
 
   qrc_require_pipe(pipe_);
 
-  auto start = get_rb5_time();
+  auto start = get_local_time();
   while (count++ < time_loop_max) {
     qrc_write_fast(pipe_, &msg, sizeof(msg));
     {
@@ -112,7 +112,7 @@ bool TimeManager::test_transport_latency()
   }
   qrc_release_pipe(pipe_);
 
-  auto end = get_rb5_time();
+  auto end = get_local_time();
 
   auto diff = end - start;
   auto latency_ns = (diff.tv_sec * NS_PER_S + diff.tv_nsec) / time_loop_max / 2;
@@ -127,8 +127,8 @@ bool TimeManager::test_transport_latency()
 bool TimeManager::need_time_sync()
 {
   auto mcb_time = get_mcb_time();
-  auto rb5_time = get_rb5_time();
-  auto diff = rb5_time - mcb_time - transport_latency_;
+  auto local_time = get_local_time();
+  auto diff = local_time - mcb_time - transport_latency_;
 
   // if diff > 10 ms
   long long diff_ns = (long long)diff.tv_sec * NS_PER_S + diff.tv_nsec;
@@ -151,7 +151,7 @@ bool TimeManager::trigger_time_sync()
 
   qrc_require_pipe(pipe_);
 
-  struct timespec ts = get_rb5_time() + transport_latency_;
+  struct timespec ts = get_local_time() + transport_latency_;
   msg.sec = ts.tv_sec;
   msg.ns = ts.tv_nsec;
 
@@ -187,12 +187,51 @@ struct timespec TimeManager::get_mcb_time()
   return mcb_time_;
 }
 
-struct timespec TimeManager::get_rb5_time()
+struct timespec TimeManager::get_local_time()
 {
   struct timespec ts;
   clock_gettime(CLOCK_REALTIME, &ts);
   return ts;
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+void TimeManager::start_time_sync()
+{
+  running_ = true;
+  std::cout << "TimeManager: time test start" << std::endl;
+  if (!test_transport_latency()) {
+    std::cout << "TimeManager: test latency failed" << std::endl;
+    return;
+  }
+  std::cout << "TimeManager: time test done" << std::endl;
+  sync_time_if_need();
+  time_sync_thread_ = std::thread(&TimeManager::keep_time_sync, this);
+}
+
+void TimeManager::stop_time_sync()
+{
+  running_ = false;
+  if (time_sync_thread_.joinable()) {
+    time_sync_thread_.join();
+  }
+}
+
+void TimeManager::sync_time_if_need()
+{
+  if (!need_time_sync()) {
+    return;
+  }
+  if (!trigger_time_sync()) {
+    std::cout << "TimeManager: sync time failed" << std::endl;
+  }
+}
+
+void TimeManager::keep_time_sync()
+{
+  while (running_) {
+    std::this_thread::sleep_for(std::chrono::minutes(5));
+    sync_time_if_need();
+  }
+}
+
+}  // namespace robot_base_manager
+}  // namespace qrb

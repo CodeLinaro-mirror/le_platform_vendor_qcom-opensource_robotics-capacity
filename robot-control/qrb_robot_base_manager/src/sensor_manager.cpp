@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/sensor_manager.hpp"
+#include "qrb_robot_base_manager/sensor_manager.hpp"
 
 #include <iostream>
 #include <memory>
@@ -9,11 +9,11 @@
 #include <utility>
 
 #include "imu_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 SensorManager::SensorManager()
 {
@@ -23,21 +23,21 @@ SensorManager::SensorManager()
     return;
   }
 
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
 }
 
-SensorManager& SensorManager::get_instance()
+SensorManager & SensorManager::get_instance()
 {
   static SensorManager instance;
   return instance;
 }
 
-void SensorManager::qrc_message_handle(void* data)
+void SensorManager::qrc_message_handle(void * data)
 {
-  auto message = static_cast<struct imu_msg_s*>(data);
+  auto message = static_cast<struct imu_msg_s *>(data);
 
   IMU imu{};
   imu.accel_x = message->data.xa;
@@ -52,10 +52,10 @@ void SensorManager::qrc_message_handle(void* data)
   get_instance().imu_cb_(imu);
 }
 
-void SensorManager::register_imu_callback(std::function<void(const IMU&)> cb)
+void SensorManager::register_imu_callback(std::function<void(const IMU &)> cb)
 {
   imu_cb_ = std::move(cb);
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

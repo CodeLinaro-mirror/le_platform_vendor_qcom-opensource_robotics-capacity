@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/emergency_manager.hpp"
+#include "qrb_robot_base_manager/emergency_manager.hpp"
 
 #include <iostream>
 #include <memory>
@@ -9,11 +9,11 @@
 #include <utility>
 
 #include "emergency_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 EmergencyManager::EmergencyManager()
 {
@@ -22,24 +22,24 @@ EmergencyManager::EmergencyManager()
     std::cerr << "get qrc pipe: " << EMERG_PIPE << " failed" << std::endl;
     return;
   }
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
   sleep(3);
 }
 
-EmergencyManager& EmergencyManager::get_instance()
+EmergencyManager & EmergencyManager::get_instance()
 {
   static EmergencyManager instance;
   return instance;
 }
 
-void EmergencyManager::qrc_message_handle(void* data)
+void EmergencyManager::qrc_message_handle(void * data)
 {
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
 
-  auto msg = static_cast<struct emerg_msg_s*>(data);
+  auto msg = static_cast<struct emerg_msg_s *>(data);
   EmergencyEvent event{};
 
   switch (msg->msg_type) {
@@ -91,10 +91,10 @@ bool EmergencyManager::emergency_avoidance_disable()
 }
 
 void EmergencyManager::register_emergency_event_callback(
-    std::function<void(const EmergencyEvent&)> cb)
+    std::function<void(const EmergencyEvent &)> cb)
 {
   event_cb_ = std::move(cb);
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

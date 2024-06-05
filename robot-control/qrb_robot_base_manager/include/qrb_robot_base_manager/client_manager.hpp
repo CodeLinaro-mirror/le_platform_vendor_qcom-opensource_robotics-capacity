@@ -11,9 +11,9 @@
 
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum class Client
 {
@@ -28,19 +28,19 @@ private:
   ClientManager();
 
 public:
-  ClientManager(const ClientManager&) = delete;
-  ClientManager& operator=(const ClientManager&) = delete;
-  ClientManager(const ClientManager&&) = delete;
-  ClientManager& operator=(const ClientManager&&) = delete;
+  ClientManager(const ClientManager &) = delete;
+  ClientManager & operator=(const ClientManager &) = delete;
+  ClientManager(const ClientManager &&) = delete;
+  ClientManager & operator=(const ClientManager &&) = delete;
 
-  static ClientManager& get_instance();
-  static void qrc_message_handle(void* data);
+  static ClientManager & get_instance();
+  static void qrc_message_handle(void * data);
 
-  void set_client(const Client& mode);
-  const Client& get_client();
+  void set_client(const Client & mode);
+  const Client & get_client();
 
 private:
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::mutex msg_mtx_;
   std::condition_variable msg_cond_;
   bool set_client_ack_ = false;
@@ -49,7 +49,7 @@ private:
   Client client_{ Client::application };
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__CLIENT_MANAGER_HPP_

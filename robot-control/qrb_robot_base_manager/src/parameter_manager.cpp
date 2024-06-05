@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/parameter_manager.hpp"
+#include "qrb_robot_base_manager/parameter_manager.hpp"
 
 #include <algorithm>
 #include <iostream>
@@ -9,11 +9,11 @@
 #include <memory>
 #include <mutex>
 
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 ParameterManager::ParameterManager()
 {
@@ -26,17 +26,17 @@ ParameterManager::ParameterManager()
   sleep(3);
 }
 
-ParameterManager& ParameterManager::get_instance()
+ParameterManager & ParameterManager::get_instance()
 {
   static ParameterManager instance;
   return instance;
 }
 
-void ParameterManager::qrc_message_handle(struct qrc_pipe_s*, void* data, std::size_t, bool)
+void ParameterManager::qrc_message_handle(struct qrc_pipe_s *, void * data, std::size_t, bool)
 {
   std::unique_lock<std::mutex> lock(ParameterManager::get_instance().config_msg_mtx_);
 
-  auto message = static_cast<struct config_msg_s*>(data);
+  auto message = static_cast<struct config_msg_s *>(data);
   switch (message->type) {
     case config_msg_type_e::APPLY:
       ParameterManager::get_instance().apply_msg_received_ = true;
@@ -74,7 +74,7 @@ void ParameterManager::qrc_message_handle(struct qrc_pipe_s*, void* data, std::s
   ParameterManager::get_instance().config_msg_cond_.notify_all();
 }
 
-bool ParameterManager::set_car_parameter(const CarParameter& param)
+bool ParameterManager::set_car_parameter(const CarParameter & param)
 {
   struct config_car_s config = {};
   config.car_model = car_model_e(param.model);
@@ -87,7 +87,7 @@ bool ParameterManager::set_car_parameter(const CarParameter& param)
   return QrcUtils::send_message(pipe_, &msg, sizeof(msg));
 }
 
-bool ParameterManager::set_motion_parameter(const MotionParameter& param)
+bool ParameterManager::set_motion_parameter(const MotionParameter & param)
 {
   struct config_motion_s config = {};
   config.max_speed = param.max_speed;
@@ -106,7 +106,7 @@ bool ParameterManager::set_motion_parameter(const MotionParameter& param)
   return QrcUtils::send_message(pipe_, &msg, sizeof(msg));
 }
 
-bool ParameterManager::set_scale_parameter(const ScaleParameter& param)
+bool ParameterManager::set_scale_parameter(const ScaleParameter & param)
 {
   struct config_scale_s config
   {
@@ -126,7 +126,7 @@ bool ParameterManager::set_scale_parameter(const ScaleParameter& param)
   return QrcUtils::send_message(pipe_, &msg, sizeof(msg));
 }
 
-bool ParameterManager::set_sensor_parameter(const SensorParameter& param)
+bool ParameterManager::set_sensor_parameter(const SensorParameter & param)
 {
   struct config_sensor_s config = {};
   config.imu_enable = param.imu_enable;
@@ -138,7 +138,7 @@ bool ParameterManager::set_sensor_parameter(const SensorParameter& param)
   return QrcUtils::send_message(pipe_, &msg, sizeof(msg));
 }
 
-bool ParameterManager::set_remote_controller_parameter(const RemoteControllerParameter& param)
+bool ParameterManager::set_remote_controller_parameter(const RemoteControllerParameter & param)
 {
   struct config_remote_controller_s config = {};
   config.rc_enable = param.rc_enable;
@@ -150,7 +150,7 @@ bool ParameterManager::set_remote_controller_parameter(const RemoteControllerPar
   return QrcUtils::send_message(pipe_, &msg, sizeof(msg));
 }
 
-bool ParameterManager::set_obstacle_avoidance_parameter(const ObstacleAvoidanceParameter& param)
+bool ParameterManager::set_obstacle_avoidance_parameter(const ObstacleAvoidanceParameter & param)
 {
   struct config_obstacle_avoidance_s config = {};
   config.bottom_dist = param.bottom_dist;
@@ -186,5 +186,5 @@ bool ParameterManager::apply_parameters()
   return true;
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

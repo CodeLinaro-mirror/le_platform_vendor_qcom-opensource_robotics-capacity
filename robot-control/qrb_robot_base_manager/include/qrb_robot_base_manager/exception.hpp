@@ -5,17 +5,19 @@
 #define ROBOT_BASE__EXCEPTION_HPP_
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum ExceptionType
 {
   motion,
   charger,
+  watchdog,
 };
 
 class Exception
@@ -25,18 +27,24 @@ public:
 
   ExceptionType type() const;
   int id() const;
-  const std::string& message() const;
+  const std::string & message() const;
 
   void set_id(int id);
-  void set_message(const std::string& message);
+  void set_message(const std::string & message);
+
+  std::string get_exception_messages(int id) const;
+
+protected:
+  void init_exception_messages(const std::map<int, std::string> & exception_messages);
 
 private:
   ExceptionType type_;
   int id_;
   std::string message_;
+  std::map<int, std::string> exception_messages_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__EXCEPTION_HPP_

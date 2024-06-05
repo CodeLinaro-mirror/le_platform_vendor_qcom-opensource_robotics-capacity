@@ -9,9 +9,9 @@
 
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 struct IMU
 {
@@ -30,22 +30,22 @@ private:
   SensorManager();
 
 public:
-  SensorManager(const SensorManager&) = delete;
-  SensorManager& operator=(const SensorManager&) = delete;
-  SensorManager(const SensorManager&&) = delete;
-  SensorManager& operator=(const SensorManager&&) = delete;
+  SensorManager(const SensorManager &) = delete;
+  SensorManager & operator=(const SensorManager &) = delete;
+  SensorManager(const SensorManager &&) = delete;
+  SensorManager & operator=(const SensorManager &&) = delete;
 
-  static SensorManager& get_instance();
-  void register_imu_callback(std::function<void(const IMU&)> cb);
+  static SensorManager & get_instance();
+  void register_imu_callback(std::function<void(const IMU &)> cb);
 
 private:
-  static void qrc_message_handle(void* data);
+  static void qrc_message_handle(void * data);
 
-  struct qrc_pipe_s* pipe_ = nullptr;
-  std::function<void(const IMU&)> imu_cb_;
+  struct qrc_pipe_s * pipe_ = nullptr;
+  std::function<void(const IMU &)> imu_cb_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__SENSOR_MANAGER_HPP_

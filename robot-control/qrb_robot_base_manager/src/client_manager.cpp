@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/client_manager.hpp"
+#include "qrb_robot_base_manager/client_manager.hpp"
 
 #include <iostream>
 #include <memory>
@@ -9,11 +9,11 @@
 #include <utility>
 
 #include "client_control_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 ClientManager::ClientManager()
 {
@@ -22,23 +22,23 @@ ClientManager::ClientManager()
     std::cerr << "get qrc pipe: " << CLIENT_PIPE << " failed" << std::endl;
     return;
   }
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
   sleep(3);
 }
 
-ClientManager& ClientManager::get_instance()
+ClientManager & ClientManager::get_instance()
 {
   static ClientManager instance;
   return instance;
 }
 
-void ClientManager::qrc_message_handle(void* data)
+void ClientManager::qrc_message_handle(void * data)
 {
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
-  auto message = static_cast<struct client_msg_s*>(data);
+  auto message = static_cast<struct client_msg_s *>(data);
   switch (message->msg_type) {
     case client_msg_type_e::SET_CLIENT:
       get_instance().set_client_ack_ = true;
@@ -60,7 +60,7 @@ void ClientManager::qrc_message_handle(void* data)
   get_instance().msg_cond_.notify_all();
 }
 
-void ClientManager::set_client(const Client& mode)
+void ClientManager::set_client(const Client & mode)
 {
   client_msg_s msg{};
   msg.msg_type = client_msg_type_e::SET_CLIENT;
@@ -76,7 +76,7 @@ void ClientManager::set_client(const Client& mode)
   }
 }
 
-const Client& ClientManager::get_client()
+const Client & ClientManager::get_client()
 {
   client_msg_s msg{};
   msg.msg_type = client_msg_type_e::GET_CLIENT;
@@ -91,5 +91,5 @@ const Client& ClientManager::get_client()
   return client_;
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

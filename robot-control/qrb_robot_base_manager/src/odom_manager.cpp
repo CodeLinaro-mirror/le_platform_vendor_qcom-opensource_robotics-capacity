@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/odom_manager.hpp"
+#include "qrb_robot_base_manager/odom_manager.hpp"
 
 #include <iostream>
 #include <memory>
@@ -9,11 +9,11 @@
 #include <utility>
 
 #include "motion_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 OdomManager::OdomManager()
 {
@@ -22,21 +22,21 @@ OdomManager::OdomManager()
     std::cerr << "get qrc pipe: " << ODOM_PIPE << " failed" << std::endl;
     return;
   }
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
 }
 
-OdomManager& OdomManager::get_instance()
+OdomManager & OdomManager::get_instance()
 {
   static OdomManager instance;
   return instance;
 }
 
-void OdomManager::qrc_message_handle(void* data)
+void OdomManager::qrc_message_handle(void * data)
 {
-  auto msg = static_cast<struct motion_odom_s*>(data);
+  auto msg = static_cast<struct motion_odom_s *>(data);
   timespec timestamp{};
   timestamp.tv_sec = msg->sec;
   timestamp.tv_nsec = msg->ns;
@@ -69,5 +69,5 @@ void OdomManager::register_position_callback(std::function<void(float, float, ti
   position_cb_ = std::move(cb);
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

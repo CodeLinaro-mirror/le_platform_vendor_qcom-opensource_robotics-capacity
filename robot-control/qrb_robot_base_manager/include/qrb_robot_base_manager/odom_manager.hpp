@@ -9,9 +9,9 @@
 
 struct qrc_pipe_s;
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 class OdomManager
 {
@@ -19,25 +19,25 @@ private:
   OdomManager();
 
 public:
-  OdomManager(const OdomManager&) = delete;
-  OdomManager& operator=(const OdomManager&) = delete;
-  OdomManager(const OdomManager&&) = delete;
-  OdomManager& operator=(const OdomManager&&) = delete;
+  OdomManager(const OdomManager &) = delete;
+  OdomManager & operator=(const OdomManager &) = delete;
+  OdomManager(const OdomManager &&) = delete;
+  OdomManager & operator=(const OdomManager &&) = delete;
 
-  static OdomManager& get_instance();
+  static OdomManager & get_instance();
 
   void register_speed_callback(std::function<void(float, float, timespec)>);
   void register_position_callback(std::function<void(float, float, timespec)>);
 
 private:
-  static void qrc_message_handle(void* data);
+  static void qrc_message_handle(void * data);
 
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::function<void(float, float, timespec)> speed_cb_;
   std::function<void(float, float, timespec)> position_cb_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__ODOM_MANAGER_HPP_

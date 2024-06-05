@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_robot_base/charger_manager.hpp"
+#include "qrb_robot_base_manager/charger_manager.hpp"
 
 #include <iostream>
 #include <map>
@@ -10,23 +10,25 @@
 #include <utility>
 
 #include "charger_control_msg.h"
-#include "qti_amr_robot_base/qrc_utils.hpp"
+#include "qrb_robot_base_manager/qrc_utils.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
-std::map<int, std::string> exception_messages{
-  { static_cast<int>(ChargerExceptionType::VOLTAGE_ERROR), "VOLTAGE_ERROR" },
-  { static_cast<int>(ChargerExceptionType::CHARGING_CURRENT_ERROR), "CHARGING_CURRENT_ERROR" },
-  { static_cast<int>(ChargerExceptionType::PILE_STAT_ERROR), "PILE_STAT_ERROR" },
-  { static_cast<int>(ChargerExceptionType::IS_CHARGING_ERROR), "IS_CHARGING_ERROR" },
-  { static_cast<int>(ChargerExceptionType::GET_SPEED_ERROR), "GET_SPEED_ERROR" },
-  { static_cast<int>(ChargerExceptionType::SM_STATE_ERROR), "SM_STATE_ERROR" },
-  { static_cast<int>(ChargerExceptionType::DEV_NOT_READY_ERROR), "DEV_NOT_READY_ERROR" },
-  { static_cast<int>(ChargerExceptionType::ENTER_EXCEPTION), "ENTER_EXCEPTION" },
-  { static_cast<int>(ChargerExceptionType::GET_ALL_ERROR), "GET_ALL_ERROR" },
-};
+ChargerException::ChargerException() : Exception(ExceptionType::charger)
+{
+  init_exception_messages({ { static_cast<int>(ChargerExceptionType::VOLTAGE_ERROR),
+                                "VOLTAGE_ERROR" },
+      { static_cast<int>(ChargerExceptionType::CHARGING_CURRENT_ERROR), "CHARGING_CURRENT_ERROR" },
+      { static_cast<int>(ChargerExceptionType::PILE_STAT_ERROR), "PILE_STAT_ERROR" },
+      { static_cast<int>(ChargerExceptionType::IS_CHARGING_ERROR), "IS_CHARGING_ERROR" },
+      { static_cast<int>(ChargerExceptionType::GET_SPEED_ERROR), "GET_SPEED_ERROR" },
+      { static_cast<int>(ChargerExceptionType::SM_STATE_ERROR), "SM_STATE_ERROR" },
+      { static_cast<int>(ChargerExceptionType::DEV_NOT_READY_ERROR), "DEV_NOT_READY_ERROR" },
+      { static_cast<int>(ChargerExceptionType::ENTER_EXCEPTION), "ENTER_EXCEPTION" },
+      { static_cast<int>(ChargerExceptionType::GET_ALL_ERROR), "GET_ALL_ERROR" } });
+}
 
 ChargerManager::ChargerManager()
 {
@@ -35,24 +37,24 @@ ChargerManager::ChargerManager()
     std::cerr << "get qrc pipe: " << CHARGER_PIPE << " failed" << std::endl;
     return;
   }
-  auto callback = [](struct qrc_pipe_s*, void* data, std::size_t, bool) {
+  auto callback = [](struct qrc_pipe_s *, void * data, std::size_t, bool) {
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
   sleep(3);
 }
 
-ChargerManager& ChargerManager::get_instance()
+ChargerManager & ChargerManager::get_instance()
 {
   static ChargerManager instance;
   return instance;
 }
 
-void ChargerManager::qrc_message_handle(void* data)
+void ChargerManager::qrc_message_handle(void * data)
 {
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
 
-  auto msg = static_cast<struct charger_ctl_msg_s*>(data);
+  auto msg = static_cast<struct charger_ctl_msg_s *>(data);
   ChargerException exception{};
 
   switch (msg->cmd_type) {
@@ -89,12 +91,7 @@ void ChargerManager::qrc_message_handle(void* data)
     case charger_ctl_cmd_e::GET_CTL_EXCEPTION:
       std::cout << "ChargerManager: got exception: " << msg->cmd_data.exception_value << std::endl;
       exception.set_id(msg->cmd_data.exception_value);
-      if (exception_messages.find(msg->cmd_data.exception_value) != exception_messages.end()) {
-        exception.set_message(exception_messages.at(msg->cmd_data.exception_value));
-      } else {
-        exception.set_message(
-            "unknown exception id: " + std::to_string(msg->cmd_data.exception_value));
-      }
+      exception.set_message(exception.get_exception_messages(msg->cmd_data.exception_value));
       if (get_instance().exception_cb_) {
         get_instance().exception_cb_(exception);
       }
@@ -122,7 +119,7 @@ void ChargerManager::qrc_message_handle(void* data)
   get_instance().msg_cond_.notify_all();
 }
 
-void ChargerManager::register_power_state_callback(std::function<void(const PowerState&)> cb)
+void ChargerManager::register_power_state_callback(std::function<void(const PowerState &)> cb)
 {
   power_state_cb_ = std::move(cb);
 }
@@ -225,10 +222,10 @@ bool ChargerManager::get_charger_state()
   return true;
 }
 
-void ChargerManager::register_exception_callback(std::function<void(const ChargerException&)> cb)
+void ChargerManager::register_exception_callback(std::function<void(const ChargerException &)> cb)
 {
   exception_cb_ = std::move(cb);
 }
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb

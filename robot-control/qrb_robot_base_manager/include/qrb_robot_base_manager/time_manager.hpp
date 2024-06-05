@@ -10,19 +10,20 @@
 #include <future>
 #include <memory>
 #include <ostream>
+#include <thread>
 
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
-constexpr uint64_t NS_PER_S = 1000000000L;
-constexpr uint64_t NS_PER_MS = 1000000L;
+constexpr long NS_PER_S = 1000000000L;
+constexpr long NS_PER_MS = 1000000L;
 
-static struct timespec operator+(const timespec& lhs, const timespec& rhs);
-static struct timespec operator-(const timespec& lhs, const timespec& rhs);
-static std::ostream& operator<<(std::ostream& os, const timespec& ts);
+static struct timespec operator+(const timespec & lhs, const timespec & rhs);
+static struct timespec operator-(const timespec & lhs, const timespec & rhs);
+static std::ostream & operator<<(std::ostream & os, const timespec & ts);
 
 class TimeManager
 {
@@ -30,23 +31,28 @@ private:
   TimeManager();
 
 public:
-  TimeManager(const TimeManager&) = delete;
-  TimeManager& operator=(const TimeManager&) = delete;
-  TimeManager(const TimeManager&&) = delete;
-  TimeManager& operator=(const TimeManager&&) = delete;
+  TimeManager(const TimeManager &) = delete;
+  TimeManager & operator=(const TimeManager &) = delete;
+  TimeManager(const TimeManager &&) = delete;
+  TimeManager & operator=(const TimeManager &&) = delete;
 
-  static TimeManager& get_instance();
+  static TimeManager & get_instance();
+
+  void start_time_sync();
+  void stop_time_sync();
+
+private:
+  static void qrc_message_handle(struct qrc_pipe_s * pipe, void * data, std::size_t len, bool resp);
+  struct timespec get_mcb_time();
+  struct timespec get_local_time();
 
   bool test_transport_latency();
   bool need_time_sync();
   bool trigger_time_sync();
+  void sync_time_if_need();
+  void keep_time_sync();
 
-private:
-  static void qrc_message_handle(struct qrc_pipe_s* pipe, void* data, std::size_t len, bool resp);
-  struct timespec get_mcb_time();
-  struct timespec get_rb5_time();
-
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
 
   struct timespec mcb_time_;
   struct timespec transport_latency_ = { 0, 0 };
@@ -56,9 +62,11 @@ private:
   bool time_loop_received_ = false;
   bool get_time_received_ = false;
   bool set_time_received_ = false;
+  bool running_ = false;
+  std::thread time_sync_thread_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__TIME_MANAGER_HPP_

@@ -11,9 +11,9 @@
 
 #include "qrc_msg_management.h"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum class EmergencyEventType
 {
@@ -33,31 +33,31 @@ private:
   EmergencyManager();
 
 public:
-  EmergencyManager(const EmergencyManager&) = delete;
-  EmergencyManager& operator=(const EmergencyManager&) = delete;
-  EmergencyManager(const EmergencyManager&&) = delete;
-  EmergencyManager& operator=(const EmergencyManager&&) = delete;
+  EmergencyManager(const EmergencyManager &) = delete;
+  EmergencyManager & operator=(const EmergencyManager &) = delete;
+  EmergencyManager(const EmergencyManager &&) = delete;
+  EmergencyManager & operator=(const EmergencyManager &&) = delete;
 
-  static EmergencyManager& get_instance();
-  static void qrc_message_handle(void* data);
+  static EmergencyManager & get_instance();
+  static void qrc_message_handle(void * data);
 
   bool emergency_avoidance_enable();
   bool emergency_avoidance_disable();
-  void register_emergency_event_callback(std::function<void(const EmergencyEvent&)>);
+  void register_emergency_event_callback(std::function<void(const EmergencyEvent &)>);
 
 private:
   bool set_emergency_state(bool enable);
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::mutex msg_mtx_;
   std::condition_variable msg_cond_;
   bool enablement_ack_ = false;
 
   bool set_emergency_result_ = false;
 
-  std::function<void(const EmergencyEvent&)> event_cb_;
+  std::function<void(const EmergencyEvent &)> event_cb_;
 };
 
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__EMERGENCY_MANAGER_HPP_

@@ -9,12 +9,12 @@
 #include <memory>
 #include <mutex>
 
+#include "qrb_robot_base_manager/exception.hpp"
 #include "qrc_msg_management.h"
-#include "qti_amr_robot_base/exception.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb
 {
-namespace robot_base
+namespace robot_base_manager
 {
 enum class ChargerState
 {
@@ -53,7 +53,7 @@ enum class ChargerExceptionType
 class ChargerException : public Exception
 {
 public:
-  ChargerException() : Exception(ExceptionType::charger) {}
+  ChargerException();
 };
 
 class ChargerManager
@@ -62,15 +62,15 @@ private:
   ChargerManager();
 
 public:
-  ChargerManager(const ChargerManager&) = delete;
-  ChargerManager& operator=(const ChargerManager&) = delete;
-  ChargerManager(const ChargerManager&&) = delete;
-  ChargerManager& operator=(const ChargerManager&&) = delete;
+  ChargerManager(const ChargerManager &) = delete;
+  ChargerManager & operator=(const ChargerManager &) = delete;
+  ChargerManager(const ChargerManager &&) = delete;
+  ChargerManager & operator=(const ChargerManager &&) = delete;
 
-  static ChargerManager& get_instance();
-  static void qrc_message_handle(void* data);
+  static ChargerManager & get_instance();
+  static void qrc_message_handle(void * data);
 
-  void register_power_state_callback(std::function<void(const PowerState&)> cb);
+  void register_power_state_callback(std::function<void(const PowerState &)> cb);
   bool start_charging();
   bool stop_charging();
 
@@ -80,12 +80,12 @@ public:
   bool get_charger_state();
   bool get_power_state();
 
-  void register_exception_callback(std::function<void(const ChargerException&)>);
+  void register_exception_callback(std::function<void(const ChargerException &)>);
   void register_pile_state_callback(std::function<void(const uint32_t)> cb);
   void register_charging_state_callback(std::function<void(const uint32_t)> cb);
 
 private:
-  struct qrc_pipe_s* pipe_ = nullptr;
+  struct qrc_pipe_s * pipe_ = nullptr;
   std::mutex msg_mtx_;
   std::condition_variable msg_cond_;
   bool start_charging_ack_ = false;
@@ -93,12 +93,12 @@ private:
 
   PowerState current_state_{};
 
-  std::function<void(const PowerState&)> power_state_cb_{ nullptr };
-  std::function<void(const ChargerException&)> exception_cb_{ nullptr };
+  std::function<void(const PowerState &)> power_state_cb_{ nullptr };
+  std::function<void(const ChargerException &)> exception_cb_{ nullptr };
   std::function<void(const uint32_t)> pile_stats_cb_{ nullptr };
   std::function<void(const uint32_t)> charging_state_cb_{ nullptr };
 };
-}  // namespace robot_base
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base_manager
+}  // namespace qrb
 
 #endif  // ROBOT_BASE__CHARGER_MANAGER_HPP_
