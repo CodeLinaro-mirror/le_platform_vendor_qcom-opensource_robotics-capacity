@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <memory>
+#include <mutex>
 
 struct qrc_pipe_s;
 
@@ -35,6 +36,7 @@ private:
   struct qrc_pipe_s * pipe_ = nullptr;
   std::function<void(float, float, timespec)> speed_cb_;
   std::function<void(float, float, timespec)> position_cb_;
+  std::mutex odom_msg_mtx_;
 };
 
 }  // namespace robot_base_manager
