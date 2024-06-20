@@ -4,8 +4,9 @@
 *************************************************************************/
 
 #include <string.h>
-#include <stdio.h>
+#include<stdlib.h>
 #include <unistd.h>
+#include <stdio.h>
 
 #include "xmodem.h"
 #include "mcb_flash.h"
@@ -13,7 +14,7 @@
 
 #define XMODEM_PACKET_TIMEOUT 1000
 
-#define XMODEM_MAX_ERRORS 5
+#define XMODEM_MAX_ERRORS 3
 
 
 #define X_PACKET_NUMBER_SIZE  ((uint16_t)2u)
@@ -86,32 +87,25 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 		frame[1+X_PACKET_NUMBER_SIZE+X_PACKET_128_SIZE] = (crc >> 8) & 0xff;
 		frame[1+X_PACKET_NUMBER_SIZE+X_PACKET_128_SIZE + 1] = crc & 0xff;
 
-		write(fd,frame,sizeof(frame));
+		mcb_qrc_clean_rx_buff(fd);
+		mcb_qrc_write(fd,frame,sizeof(frame));
 		printf("send frame %d \n",chunk);
-
-		qrc_clean_rx_buff(fd);
 
 		//receive ack
 		try = XMODEM_MAX_ERRORS;
 		while(try--) {
 			usleep(20000);
-			if (read(fd,&rec_ack,1)) {
-				//printf("receive ack =%d\n",rec_ack);
-				if (rec_ack == X_ACK)
-					break;
-				else if (rec_ack == X_NAK) {
-					write(fd,frame,sizeof(frame));
-					printf("send frame %d again\n",chunk);
-				}
-				else if (rec_ack == X_CAN) {
-					printf("bootloader error\n");
-					//waiting for reset
-					while(true) {
-						sleep(1);
-					}
-					return false;
-				}
-
+			while (!mcb_qrc_read(fd,&rec_ack,1));
+			//printf("receive ack =%d\n",rec_ack);
+			if (rec_ack == X_ACK)
+				break;
+			else if (rec_ack == X_NAK) {
+				mcb_qrc_write(fd,frame,sizeof(frame));
+				printf("send frame %d again\n",chunk);
+			}
+			else if (rec_ack == X_CAN) {
+				printf("bootloader error\n");
+				return false;
 			}
 		}
 		if (try == 0xff) {
@@ -119,31 +113,20 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 			return false;
 		}
 
-    chunk = chunk +1;
+	chunk = chunk +1;
 	*p_count = chunk;
 	}
 	//send EOF.
-	write(fd,&end_eot,sizeof(uint8_t));
+	mcb_qrc_write(fd,&end_eot,sizeof(uint8_t));
 	usleep(50000);
-	read(fd,&rec_ack,1);
-	//check if recevice  ACK
-	if (rec_ack == X_ACK)
-		printf("bootloader send frame done\n");
-	else {
-		write(fd,&end_eot,sizeof(uint8_t));
-		printf("send again EOF\n");
-	}
-	//check if received the last package flash error
-	usleep(50000);
-	if (read(fd,&rec_ack,1)) {
-        	if (rec_ack == X_CAN) {
-			printf("failed: bootloader flash error\n");
-			//waiting for reset
-			while(true) {
-				sleep(1);
-			}
+	if(mcb_qrc_read(fd,&rec_ack,1)) {
+	/* check if recevice  ACK */
+		if (rec_ack == X_ACK)
+			printf("bootloader send frame done\n");
+		else {
+			mcb_qrc_write(fd,&end_eot,sizeof(uint8_t));
+			printf("send again EOF\n");
 		}
 	}
-
 	return true;
 }
