@@ -6,6 +6,7 @@
  * Included Files
  ****************************************************************************/
 #include "qrc_msg_management.h"
+#include "qrc.h"
 
 #define TRY_TIMES (1)
 static uint8_t g_pipe_write_lock_owner = 255;
