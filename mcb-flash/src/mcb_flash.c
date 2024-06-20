@@ -19,7 +19,7 @@
 
 #define VERSION_STR         ("v1.0\n")
 
-#define NUTTX_BIN "/data/misc/mcb/nuttx.bin"
+#define NUTTX_BIN "/opt/qcom/qirf-sdk/data/misc/mcb/nuttx.bin"
 
 #define CMD_FLASH   '1'
 #define CMD_BOOT    '2'
@@ -230,8 +230,9 @@ void usage()
    printf("         prints the program version string.\n");
    printf("   --reboot:\n");
    printf("         reboot MCB hardware.\n");
-   printf("   --flash <nuttx-image>:\n");
+   printf("   --flash:\n");
    printf("         flash the mcb with nuttx-image.\n");
+   printf("         please make sure the FW in /opt/qcom/qirf-sdk/data/misc/mcb/nuttx.bin\n");
    printf("\n");
 }
 
