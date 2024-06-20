@@ -36,7 +36,7 @@ public:
   static ClientManager & get_instance();
   static void qrc_message_handle(void * data);
 
-  void set_client(const Client & mode);
+  bool set_client(const Client & mode);
   const Client & get_client();
 
 private:

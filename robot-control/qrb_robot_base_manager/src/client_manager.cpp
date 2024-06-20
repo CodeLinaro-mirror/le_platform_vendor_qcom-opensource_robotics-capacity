@@ -42,6 +42,7 @@ void ClientManager::qrc_message_handle(void * data)
   switch (message->msg_type) {
     case client_msg_type_e::SET_CLIENT:
       get_instance().set_client_ack_ = true;
+      get_instance().client_ = static_cast<Client>(message->client);
       std::cout << "ClientManager: set client result"
                 << ", client: " << message->client << std::endl;
       break;
@@ -60,20 +61,25 @@ void ClientManager::qrc_message_handle(void * data)
   get_instance().msg_cond_.notify_all();
 }
 
-void ClientManager::set_client(const Client & mode)
+bool ClientManager::set_client(const Client & mode)
 {
   client_msg_s msg{};
   msg.msg_type = client_msg_type_e::SET_CLIENT;
   msg.client = control_client_e(mode);
   if (!QrcUtils::send_message(pipe_, &msg, sizeof(msg))) {
     std::cerr << "ClientManager: set client failed" << std::endl;
-    return;
+    return false;
   }
   {
     std::unique_lock<std::mutex> lock(msg_mtx_);
     msg_cond_.wait(lock, [this] { return set_client_ack_; });
     set_client_ack_ = false;
   }
+
+  if (client_ != mode) {
+    return false;
+  }
+  return true;
 }
 
 const Client & ClientManager::get_client()

@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
-#include <iostream>
-
 #include "qrb_robot_base_manager/watchdog.hpp"
+
+#include <iostream>
 
 #include "charger_control_msg.h"
 #include "client_control_msg.h"
