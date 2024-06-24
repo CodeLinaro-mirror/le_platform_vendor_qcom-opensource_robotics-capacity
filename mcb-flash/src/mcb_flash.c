@@ -15,24 +15,50 @@
 
 #include "mcb_flash.h"
 #include "xmodem.h"
+#include "qti_qrc_udriver.h"
 
 #define VERSION_STR         ("v1.0\n")
 
-/************************flash functions **********************************/
+#define NUTTX_BIN "/opt/qcom/qirf-sdk/data/misc/mcb/nuttx.bin"
+
+#define CMD_FLASH   '1'
+#define CMD_BOOT    '2'
+
+/************************qrc functions **********************************/
 
 
-
-int qrc_clean_rx_buff(int fd)
+int mcb_qrc_open(char *dev_path)
 {
-   int cmd = QRC_FIFO_CLEAR;
+#ifdef QRC_USER_DRIVER
+   return qrc_udriver_open(dev_path);
+#else
+   return open(dev_path,O_RDWR);
+#endif
+}
 
+void mcb_qrc_close(int fd)
+{
+#ifdef QRC_USER_DRIVER
+   qrc_udriver_close(fd);
+#else
+   close(fd);
+#endif
+}
+
+
+int mcb_qrc_clean_rx_buff(int fd)
+{
    if (fd < 0)
    {
       printf("Dev QRC Error!\n");
       return -1;
    }
 
-   if (ioctl(fd, cmd) < 0)
+#ifdef QRC_USER_DRIVER
+   if (qrc_udriver_tcflsh(fd) <0)
+#else
+   if (ioctl(fd, QRC_FIFO_CLEAR) < 0)
+#endif
    {
       printf("qrc clean read buffer fail\n");
       return -1;
@@ -41,10 +67,9 @@ int qrc_clean_rx_buff(int fd)
    return 0;
 }
 
-
-static int mcb_reboot(int fd)
+int mcb_qrc_write(int fd, char* data, size_t data_len)
 {
-   int cmd = QRC_REBOOT;
+   int res = -1;
 
    if (fd < 0)
    {
@@ -52,7 +77,61 @@ static int mcb_reboot(int fd)
       return -1;
    }
 
-   if (ioctl(fd, cmd) < 0)
+   if (data == NULL)
+   {
+      printf("Error: QRC data pointer invalid!\n");
+      return -1;
+   }
+   
+#ifdef QRC_USER_DRIVER
+   res = qrc_udriver_write(fd, data, data_len);
+#else
+   res = write(fd, data, data_len);
+#endif
+
+   return res;
+}
+
+
+size_t mcb_qrc_read(int fd, char *data, size_t data_len)
+{
+   int res = 0;
+
+   if (fd < 0)
+   {
+      printf("Dev QRC Error!\n");
+      return 0;
+   }
+
+   if (data == NULL)
+   {
+      printf("Error: QRC data pointer invalid!\n");
+      return 0;
+   }
+
+#ifdef QRC_USER_DRIVER
+   res = qrc_udriver_read(fd, data, data_len);
+#else
+   res = read(fd, data, data_len);
+#endif
+
+   return res;
+}
+
+int mcb_reboot(int fd)
+{
+
+   if (fd < 0)
+   {
+      printf("Dev QRC Error!\n");
+      return -1;
+   }
+
+#ifdef QRC_USER_DRIVER
+   if (qrc_mcb_reset(QRC_GPIOCHIP, QRC_RESETGPIO) < 0)
+#else
+   if (ioctl(fd, QRC_REBOOT) < 0)
+#endif
    {
       printf("mcb reboot fail\n");
       return -1;
@@ -60,6 +139,8 @@ static int mcb_reboot(int fd)
 
    return 0;
 }
+
+/*****************************flash function *********************************/
 
 /* check if MCB in bootloader mode with char 'a', try 3 times */
 static bool mcb_check_bootloader_mode(int fd)
@@ -69,11 +150,10 @@ static bool mcb_check_bootloader_mode(int fd)
    char rec_data[2];
    ssize_t rec_bytes;
 
-   //read 字符。
    while (try --)
    {
       sleep(3);
-      rec_bytes = read(fd, rec_data, sizeof(rec_data));
+      rec_bytes = mcb_qrc_read(fd, rec_data, sizeof(rec_data));
       if (rec_bytes == 2) {
          if (rec_data[0]==X_a && rec_data[1]==X_a) {
             return true;
@@ -97,10 +177,9 @@ static bool clean_qrc_buff(int fd)
    char rec_data[20001];
    ssize_t rec_bytes;
 
-   //read 字符。
    while (try --)
    {
-      rec_bytes = read(fd, rec_data, 20000);
+      rec_bytes = mcb_qrc_read(fd, rec_data, 20000);
 	  if (rec_bytes < 0) {
 		  return false;
 	  }
@@ -116,21 +195,20 @@ static bool clean_qrc_buff(int fd)
    return false;
 }
 
-
 static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_count)
 {
    char cmd;
-   int retry =5;
+   int retry =20;
    char rec_data;
 
    //send '1' cmd
    cmd = CMD_FLASH;
-   write(fd,&cmd,sizeof(cmd));
+   mcb_qrc_write(fd,&cmd,sizeof(cmd));
    printf("Waiting for Xmodem handshake...");
 
    while(retry--) {
 			usleep(50000);
-			if (read(fd,&rec_data,1)) {
+			if (mcb_qrc_read(fd,&rec_data,1)) {
 				printf("receive handshake =%d\n",rec_data);
 				if (rec_data == X_C) {
 					printf("Xmodem protocol begin\n");
@@ -152,8 +230,9 @@ void usage()
    printf("         prints the program version string.\n");
    printf("   --reboot:\n");
    printf("         reboot MCB hardware.\n");
-   printf("   --flash <nuttx-image>:\n");
+   printf("   --flash:\n");
    printf("         flash the mcb with nuttx-image.\n");
+   printf("         please make sure the FW in /opt/qcom/qirf-sdk/data/misc/mcb/nuttx.bin\n");
    printf("\n");
 }
 
@@ -168,20 +247,19 @@ int print_version(void *p)
    printf("Version: %s\n", VERSION_STR);
    return 0;
 }
-
+/*****************************action function***********************************/
 int do_reboot(void *p)
 {
-   int cmd = QRC_REBOOT;
-   int fd = open(QRC_DEV, O_RDWR);
+   int fd = mcb_qrc_open(QRC_DEV);
 
    if (fd < 0)
    {
       printf("Open Dev QRC Error!\n");
-	  close(fd);
+      mcb_qrc_close(fd);
       return -1;
    }
    mcb_reboot(fd);
-   close(fd);
+   mcb_qrc_close(fd);
 
    return 0;
 }
@@ -206,7 +284,7 @@ int do_flash(void *p, int* p_count)
    mcb_reboot(fd);
 
    //clean qrc
-   qrc_clean_rx_buff(fd);
+   mcb_qrc_clean_rx_buff(fd);
    clean_qrc_buff(fd);
    //check nuttx.bin file
    bin_file = fopen(NUTTX_BIN, "r");  //open the file
@@ -241,27 +319,20 @@ int do_flash(void *p, int* p_count)
 
       if (!bootloader_flash(fd, bin_arr, bin_size, p_count)) {
           printf(" failed flash  nuttx.bin \n");
-		  free(bin_arr);
-		  fclose(bin_file);
-		  //waiting for reset
-		  printf("failed: bootloader error\n");
-          while(true) {
-			  sleep(1);
-		  }
+          goto err_return;
       }
       printf(" flash nuttx.bin successed !\n");
+      ret = 0;
    }
    else {
       printf(" read nuttx.bin failed num = %ld\n",read_num);
+      goto err_return;
    }
  
-	printf(" Reboot MCB  !\n");
-	usleep(300000);
-	mcb_reboot(fd);
-	usleep(300000);
-	cmd = CMD_BOOT;
-	write(fd,&cmd,sizeof(cmd));
-
+   printf(" Reboot MCB  !\n");
+   usleep(300000);
+   mcb_reboot(fd);
+   printf(" Reboot MCB done !\n");
 err_return:
    free(bin_arr);
    fclose(bin_file);
