@@ -3,7 +3,7 @@
 <package format="3">
   <name>qrb_robot_base_manager</name>
   <version>1.0.0</version>
-  <description>Robot base control library</description>
+  <description>QRB Robot base manager library</description>
   <maintainer email="quic_penwang@quicinc.com">Peng Wang</maintainer>
   <license>BSD-3-Clause-Clear</license>
 

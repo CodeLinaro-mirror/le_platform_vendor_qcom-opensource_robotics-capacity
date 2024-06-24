@@ -179,6 +179,9 @@ bool MotionManager::set_motion_mode(const MotionMode & mode)
     msg_cond_.wait(lock, [&] { return set_control_mode_ack_; });
     set_control_mode_ack_ = false;
   }
+  if (control_mode_ != mode) {
+    return false;
+  }
   return true;
 }
 
