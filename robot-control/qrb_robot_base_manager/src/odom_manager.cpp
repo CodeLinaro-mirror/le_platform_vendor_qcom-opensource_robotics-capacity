@@ -5,7 +5,6 @@
 
 #include <iostream>
 #include <memory>
-#include <mutex>
 #include <utility>
 
 #include "motion_msg.h"
@@ -36,6 +35,7 @@ OdomManager & OdomManager::get_instance()
 
 void OdomManager::qrc_message_handle(void * data)
 {
+  std::unique_lock<std::mutex> lock(OdomManager::get_instance().odom_msg_mtx_);
   auto msg = static_cast<struct motion_odom_s *>(data);
   timespec timestamp{};
   timestamp.tv_sec = msg->sec;
