@@ -32,25 +32,6 @@ Watchdog & Watchdog::get_instance(int timeout_interval)
   return instance;
 }
 
-bool Watchdog::init_qrc()
-{
-  // qrc will reset robot base here
-  if (!init_qrc_management()) {
-    return false;
-  }
-  // TODO() workaround for pipe static create
-  qrc_get_pipe(CONFIG_PIPE);
-  qrc_get_pipe(MISC_PIPE);
-  qrc_get_pipe(TIME_SYNC_PIPE);
-  qrc_get_pipe(IMU_PIPE);
-  qrc_get_pipe(ODOM_PIPE);
-  qrc_get_pipe(MOTION_PIPE);
-  qrc_get_pipe(CLIENT_PIPE);
-  qrc_get_pipe(EMERG_PIPE);
-  qrc_get_pipe(CHARGER_PIPE);
-  return true;
-}
-
 void Watchdog::start_watch()
 {
   running_ = true;
@@ -103,12 +84,6 @@ void Watchdog::monitor()
       }
     }
   }
-}
-
-bool Watchdog::deinit_qrc()
-{
-  // qrc will reset robot base
-  return deinit_qrc_management();
 }
 
 void Watchdog::register_exception_callback(std::function<void(const WatchdogException &)> cb)

@@ -78,6 +78,16 @@ struct ObstacleAvoidanceParameter
   float front_dist;
 };
 
+struct RobotBaseParameter
+{
+  CarParameter car_param;
+  MotionParameter motion_param;
+  SensorParameter sensor_param;
+  ScaleParameter scale_param;
+  RemoteControllerParameter rc_param;
+  ObstacleAvoidanceParameter oba_param;
+};
+
 class ParameterManager
 {
 private:

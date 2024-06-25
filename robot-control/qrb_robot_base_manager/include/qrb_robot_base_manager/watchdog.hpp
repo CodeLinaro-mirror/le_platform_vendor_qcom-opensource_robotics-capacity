@@ -42,10 +42,6 @@ public:
   static Watchdog & get_instance(int timeout_interval = 10);
   void start_watch();
   void stop_watch();
-
-  bool init_qrc();
-  bool deinit_qrc();
-
   void register_exception_callback(std::function<void(const WatchdogException &)>);
 
 private:
