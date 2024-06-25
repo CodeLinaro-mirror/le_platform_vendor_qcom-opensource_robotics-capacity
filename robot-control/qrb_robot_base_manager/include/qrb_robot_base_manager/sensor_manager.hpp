@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef ROBOT_BASE__SENSOR_MANAGER_HPP_
-#define ROBOT_BASE__SENSOR_MANAGER_HPP_
+#ifndef QRB_ROBOT_BASE_MANAGER__SENSOR_MANAGER_HPP_
+#define QRB_ROBOT_BASE_MANAGER__SENSOR_MANAGER_HPP_
 
 #include <functional>
 #include <memory>
@@ -48,4 +48,4 @@ private:
 }  // namespace robot_base_manager
 }  // namespace qrb
 
-#endif  // ROBOT_BASE__SENSOR_MANAGER_HPP_
+#endif  // QRB_ROBOT_BASE_MANAGER__SENSOR_MANAGER_HPP_
