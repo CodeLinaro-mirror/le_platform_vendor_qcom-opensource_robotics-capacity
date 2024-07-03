@@ -17,6 +17,8 @@ static struct option long_options[] = {
 	{"dev", required_argument, 0, 'd'},
 	{"gpiochip", required_argument, 0, 'g'},
 	{"reset_gpio", required_argument, 0, 'r'},
+	{"size", required_argument, 0, 's'},
+	{"times", required_argument, 0, 't'},
 	{"help", required_argument, 0, 'h'},
 	{0, 0, 0, 0}
 };
@@ -24,9 +26,11 @@ static struct option long_options[] = {
 void usage() {
 	printf("Usage: ./qti_qrc_test [options]\n");
 	printf("Options:\n");
-	printf("  -d, --dev=DEVICE     Serial device node\n");
-	printf("  -g, --gpiochip=GPIOCHIP  GPIO chip device node\n");
-	printf("  -r, --reset_gpio=PIN Reset GPIO pin\n");
+	printf("  -d, --dev=DEVICE          Serial device node\n");
+	printf("  -g, --gpiochip=GPIOCHIP   GPIO chip device node\n");
+	printf("  -r, --reset_gpio=PIN      Reset GPIO pin\n");
+	printf("  -s, --size=SIZE           The size of buffer sent or received at a time\n");
+	printf("  -t, --times=NUMBER        Test repeat times\n");
 }
 
 void generate_random_string(char *str, size_t len) {
@@ -44,10 +48,12 @@ int main(int argc, char** argv)
 	const char *dev = NULL;
 	const char *gpiochip = NULL;
 	int reset_gpio = -1;
+	int size = -1;
+	int times = -1;
 	int ret;
 	int option_index = 0;
 
-	while ((ret = getopt_long(argc, argv, "d:g:r:", long_options, &option_index)) != -1) {
+	while ((ret = getopt_long(argc, argv, "d:g:r:s:t:", long_options, &option_index)) != -1) {
 		switch (ret) {
 			case 'd':
 				dev = optarg;
@@ -58,6 +64,12 @@ int main(int argc, char** argv)
 			case 'r':
 				reset_gpio = atoi(optarg);
 				break;
+			case 's':
+				size = atoi(optarg);
+				break;
+			case 't':
+				times = atoi(optarg);
+				break;
 			case '?':
 				usage();
 				exit(EXIT_FAILURE);
@@ -67,7 +79,7 @@ int main(int argc, char** argv)
 		}
 	}
 
-	if (!dev || !gpiochip || (reset_gpio== -1) ) {
+	if (!dev || !gpiochip || (reset_gpio <= 0) || (size <= 0) || (times <= 0)) {
 		fprintf(stderr, "Error: Missing required options.\n");
 		usage();
 		exit(EXIT_FAILURE);
@@ -81,10 +93,10 @@ int main(int argc, char** argv)
 	}
 
 	initialized = true;
-	char rx_buffer[MAX_DATA_LEN];
+	size_t length = size;
+	char* rx_buffer = (char*)malloc(length);
 	ssize_t num = -1;
-	char tx_buffer[MAX_DATA_LEN];
-	size_t length = MAX_DATA_LEN;
+	char* tx_buffer = (char*)malloc(length);
 	char str[10] = {0};
 	char option;
 	size_t sum;
@@ -104,26 +116,33 @@ int main(int argc, char** argv)
 		option = 0;
 		if (fgets(str, sizeof(str), stdin) == NULL) {
 			fprintf(stderr, "Input failure\n");
+			free(rx_buffer);
+			free(tx_buffer);
 			exit(EXIT_FAILURE);
 		}
 		sscanf(str, "%c", &option);
 
+		if (initialized == false) {
+			fd = qrc_udriver_open(dev);
+			if (fd < 0) {
+				fprintf(stderr, "Failed to open device\n");
+				free(rx_buffer);
+				free(tx_buffer);
+				exit(EXIT_FAILURE);
+			}
+			initialized = true;
+		}
+		if (qrc_udriver_tcflsh(fd) == -1) {
+			printf("Fail to TCIOFLUSH\n");
+			free(rx_buffer);
+			free(tx_buffer);
+			qrc_udriver_close(fd);
+			return -1;
+		}
 		switch (option) {
 			case '1':
 				printf("\nstart write and read test\n");
-				if (initialized == false) {
-					fd = qrc_udriver_open(dev);
-					if (fd < 0) {
-						fprintf(stderr, "Failed to open device\n");
-						exit(EXIT_FAILURE);
-					}
-					initialized = true;
-				}
 
-				if (qrc_udriver_tcflsh(fd) == -1) {
-					printf("Fail to TCIOFLUSH\n");
-					return -1;
-				}
 				generate_random_string(tx_buffer, length);
 				num = qrc_udriver_write(fd, tx_buffer, length);
 				if (num == -1) {
@@ -144,6 +163,7 @@ int main(int argc, char** argv)
 						}
 						sum += num;
 						num = -1;
+						memset(rx_buffer, 0, length);
 						printf("The total number of bytes received:%zd\n",sum);
 					}
 					if (sum == length)
@@ -154,14 +174,6 @@ int main(int argc, char** argv)
 			case '2':
 				printf("\nstart FIONREAD and TCFLSH test\n");
 				int bytes_available = 0;
-				if (initialized == false) {
-					fd = qrc_udriver_open(dev);
-					if (fd < 0) {
-						fprintf(stderr, "Failed to open device\n");
-						exit(EXIT_FAILURE);
-					}
-					initialized = true;
-				}
 				generate_random_string(tx_buffer, length);
 				num = qrc_udriver_write(fd, tx_buffer, length);
 				if (num == -1) {
@@ -179,10 +191,14 @@ int main(int argc, char** argv)
 				printf("execute tcflsh\n");
 				if (qrc_udriver_tcflsh(fd) == -1) {
 					printf("Fail to TCIOFLUSH\n");
+					free(rx_buffer);
+					free(tx_buffer);
 					return -1;
 				}
 				if (qrc_udriver_fionread(fd, &bytes_available) == -1) {
 					printf("Fail to get available bytes\n");
+					free(rx_buffer);
+					free(tx_buffer);
 					return -1;
 				}
 				printf("bytes_available: %d\n", bytes_available);
@@ -192,15 +208,11 @@ int main(int argc, char** argv)
 			case '3':
 				printf("\nstart stability test\n");
 				if (initialized == true) {
-					if (qrc_udriver_tcflsh(fd) == -1) {
-						printf("Fail to TCIOFLUSH\n");
-						return -1;
-					}
 					qrc_udriver_close(fd);
 					initialized = false;
 				}
 				count = 0;
-				while(count < 50) {
+				while(count < times) {
 					sum = 0;
 					fd = qrc_udriver_open(dev);
 					generate_random_string(tx_buffer, length);
@@ -244,20 +256,8 @@ int main(int argc, char** argv)
 				printf("Calculate the speed of writing %zu bytes and reading back %zu bytes\n", length, length);
 				struct timespec start, end;
 				double execution_time, total_execution_time = 0;
-				if (initialized == false) {
-					fd = qrc_udriver_open(dev);
-					if (fd < 0) {
-						fprintf(stderr, "Failed to open device\n");
-						exit(EXIT_FAILURE);
-					}
-					initialized = true;
-				}
-				if (qrc_udriver_tcflsh(fd) == -1) {
-					printf("Fail to TCIOFLUSH\n");
-					return -1;
-				}
 				count = 0;
-				while(count < 50) {
+				while(count < times) {
 					generate_random_string(tx_buffer, length);
 					sum = 0;
 					clock_gettime(CLOCK_MONOTONIC, &start);
@@ -287,6 +287,8 @@ int main(int argc, char** argv)
 				break;
 			case 'c':
 				printf("Exiting program...\n");
+				free(rx_buffer);
+				free(tx_buffer);
 				exit(EXIT_SUCCESS);
 			default:
 				printf("Invalid option! Please try again.\n\n");
