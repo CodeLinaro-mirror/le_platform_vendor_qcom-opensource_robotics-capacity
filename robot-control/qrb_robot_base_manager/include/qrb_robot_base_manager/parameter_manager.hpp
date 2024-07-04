@@ -78,6 +78,13 @@ struct ObstacleAvoidanceParameter
   float front_dist;
 };
 
+struct TimeParameter
+{
+  bool test_transport_latency_enable;
+  unsigned int time_sync_interval_sec;
+  unsigned int time_sync_threshold_ms;
+};
+
 struct RobotBaseParameter
 {
   CarParameter car_param;
@@ -86,6 +93,7 @@ struct RobotBaseParameter
   ScaleParameter scale_param;
   RemoteControllerParameter rc_param;
   ObstacleAvoidanceParameter oba_param;
+  TimeParameter time_param;
 };
 
 class ParameterManager

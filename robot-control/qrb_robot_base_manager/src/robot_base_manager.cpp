@@ -62,7 +62,9 @@ bool RobotBaseManager::init_robot_base_manager(const RobotBaseParameter & robot_
     return false;
   }
 
+  TimeManager::get_instance().set_time_param(robot_base_param.time_param);
   TimeManager::get_instance().start_time_sync();
+
   Watchdog::get_instance().start_watch();
   return true;
 }
