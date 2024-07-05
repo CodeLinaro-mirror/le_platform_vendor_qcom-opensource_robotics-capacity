@@ -1,28 +1,35 @@
 cmake_minimum_required(VERSION 3.5)
-project(qti_arm_manager)
+project(qrb_manipulator_controller)
 
-# Default to C99
-if(NOT CMAKE_C_STANDARD)
-  set(CMAKE_C_STANDARD 99)
-endif()
-
-# Default to C++14
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 14)
 endif()
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic)
+  add_compile_options(-Wall -Wextra -Wpedantic -std=c++11)
 endif()
 
-SET(INC_DIR /usr/include/lebai)
-SET(LINK_DIR /usr/lib/liblebai-cpp.so)
+find_package(ament_cmake REQUIRED)
+
+find_package(geometry_msgs REQUIRED)
+
+#SET(INC_DIR /usr/include/lebai)
+#SET(LINK_DIR /usr/lib/liblebai-cpp.so)
+#SET(INC_DIR /usr/local/include/lebai)
+#SET(LINK_DIR /usr/local/lib/liblebai-cpp.so)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(dependencies
-  lebai
+add_library(${PROJECT_NAME} SHARED
+  src/lebai_implement.cpp
+  src/manipulator_interface.cpp
+  src/manipulator_management.cpp
+  src/manipulator_sm.cpp
 )
+
+ament_target_dependencies( ${PROJECT_NAME}
+  geometry_msgs
+  )
 
 option(ENABLE_TEST "Enable test specific functions" OFF)
 if(ENABLE_TEST)
@@ -30,24 +37,15 @@ if(ENABLE_TEST)
 endif()
 
 include_directories(
-  include
+  ${PROJECT_SOURCE_DIR}/include
+  ${PROJECT_SOURCE_DIR}/include/qrb_manipulator_controller
   ${INC_DIR}
-  )
-
-# find dependencies
-find_package(ament_cmake REQUIRED)
-#find_package(lebai REQUIRED)
-
-add_library(${PROJECT_NAME} SHARED
-  src/arm_lebai.cpp
-  src/arm_manager.cpp
 )
 
 install(
   DIRECTORY include/
   DESTINATION include
 )
-
 
 install(
   TARGETS ${PROJECT_NAME}
@@ -57,12 +55,6 @@ install(
   RUNTIME DESTINATION bin
   INCLUDES DESTINATION include
 )
-
-target_link_libraries(${PROJECT_NAME}
-${LINK_DIR}
-)
-
-ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -74,5 +66,6 @@ if(BUILD_TESTING)
   #set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 ament_package()
