@@ -233,7 +233,7 @@ void TimeManager::sync_time_if_need()
 void TimeManager::keep_time_sync()
 {
   while (running_) {
-    std::this_thread::sleep_for(std::chrono::minutes(time_param_.time_sync_interval_sec));
+    std::this_thread::sleep_for(std::chrono::seconds(time_param_.time_sync_interval_sec));
     sync_time_if_need();
   }
 }

@@ -67,7 +67,7 @@ private:
   bool running_ = false;
   std::thread time_sync_thread_;
 
-  struct TimeParameter time_param_ = { 0, 5, 10 };
+  struct TimeParameter time_param_ = { 0, 300, 10 };
 };
 
 }  // namespace robot_base_manager
