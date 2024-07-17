@@ -48,10 +48,12 @@ void Watchdog::start_watch()
 void Watchdog::stop_watch()
 {
   running_ = false;
+  watchdog_msg_received_ = true;
   watchdog_msg_cond_.notify_all();
   if (monitor_thread_.joinable()) {
     monitor_thread_.join();
   }
+  std::cout << "Watchdog: stop watchdog" << std::endl;
 }
 
 void Watchdog::qrc_message_handle(struct qrc_pipe_s *, void * data, std::size_t, bool)

@@ -204,7 +204,7 @@ void TimeManager::start_time_sync()
   running_ = true;
   std::cout << "TimeManager: time test start" << std::endl;
   if (!test_transport_latency()) {
-    std::cout << "TimeManager: test latency failed" << std::endl;
+    std::cerr << "TimeManager: test latency failed" << std::endl;
     return;
   }
   std::cout << "TimeManager: time test done" << std::endl;
@@ -218,6 +218,7 @@ void TimeManager::stop_time_sync()
   if (time_sync_thread_.joinable()) {
     time_sync_thread_.join();
   }
+  std::cout << "TimeManager: stop time sync" << std::endl;
 }
 
 void TimeManager::sync_time_if_need()
@@ -226,7 +227,7 @@ void TimeManager::sync_time_if_need()
     return;
   }
   if (!trigger_time_sync()) {
-    std::cout << "TimeManager: sync time failed" << std::endl;
+    std::cerr << "TimeManager: sync time failed" << std::endl;
   }
 }
 

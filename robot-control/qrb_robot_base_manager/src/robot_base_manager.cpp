@@ -71,7 +71,7 @@ bool RobotBaseManager::init_robot_base_manager(const RobotBaseParameter & robot_
 
 void RobotBaseManager::release_robot_base_manager()
 {
-  TimeManager::get_instance().stop_time_sync();
+  std::cout << "RobotBaseManager: release robot base manager" << std::endl;
   Watchdog::get_instance().stop_watch();
   deinit_qrc();
 }
