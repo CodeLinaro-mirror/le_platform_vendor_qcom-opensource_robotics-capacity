@@ -48,6 +48,8 @@ bool OpenGLESAccelerator::egl_init()
   /// connect the context to the surface
   if (!eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, context_)) {
     std::cerr << "Failed to create EGL context: " << std::hex << eglGetError() << std::endl;
+    eglDestroyContext(display_, context_);
+    context_ = EGL_NO_CONTEXT;
     return false;
   }
 
@@ -60,14 +62,27 @@ bool OpenGLESAccelerator::egl_deinit()
   if (display_ == EGL_NO_DISPLAY) {
     return true;
   }
-  if (!eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)) {
+
+  if (context_ != EGL_NO_CONTEXT) {
+    if (!eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)) {
+      std::cerr << "Fail release EGL context: " << std::hex << eglGetError() << std::endl;
+      return false;
+    }
+    if (!eglDestroyContext(display_, context_)) {
+      std::cerr << "Fail destroy EGL context: " << std::hex << eglGetError() << std::endl;
+      return false;
+    }
+    context_ = EGL_NO_CONTEXT;
+  }
+
+  if (eglTerminate(display_) == EGL_FALSE) {
+    std::cerr << "Fail to terminate EGL: " << std::hex << eglGetError() << std::endl;
     return false;
   }
 
-  if (context_ == EGL_NO_CONTEXT) {
-    return true;
-  }
-  return eglDestroyContext(display_, context_);
+  display_ = EGL_NO_DISPLAY;
+  initialized_ = false;
+  return true;
 }
 
 bool OpenGLESAccelerator::nv12_to_rgb8(int in_fd, int out_fd, int width, int height)
