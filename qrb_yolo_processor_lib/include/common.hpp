@@ -29,7 +29,11 @@ enum class DataType
   FLOAT64,
 };
 
-std::size_t getSizeOfType(DataType dataType);
+/**
+ * \brief get size of basic type represented by given datatype enumeration
+ * \param dataType: enum value of specific data type
+ */
+std::size_t get_size_of_type(DataType dataType);
 
 /**
  * \brief struct to describe a tensor
@@ -51,4 +55,4 @@ int make_cvtype(DataType dtype, int channel);
 
 }  // namespace qrb::yolo_processor
 
-#endif
+#endif  // _QRB_YOLO_PROCESSOR_COMMON_HPP_

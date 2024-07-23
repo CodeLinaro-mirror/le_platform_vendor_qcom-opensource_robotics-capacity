@@ -42,5 +42,5 @@ install(TARGETS ${PROJECT_NAME}
 
 # Install include files
 install(DIRECTORY include/
-	  DESTINATION include/${PROJECT_NAME}
+  DESTINATION include/${PROJECT_NAME}
 )

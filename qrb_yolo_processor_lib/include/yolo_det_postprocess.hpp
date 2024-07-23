@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef _QRB_YOLO_POST_PROCESS_CPP_
-#define _QRB_YOLO_POST_PROCESS_CPP_
+#ifndef _QRB_YOLO_DETECTION_POST_PROCESS_CPP_
+#define _QRB_YOLO_DETECTION_POST_PROCESS_CPP_
 
 #include <iostream>
 #include <map>
@@ -32,4 +32,4 @@ private:
 };
 
 }  // namespace qrb::yolo_processor
-#endif
+#endif  // _QRB_YOLO_DETECTION_POST_PROCESS_CPP_
