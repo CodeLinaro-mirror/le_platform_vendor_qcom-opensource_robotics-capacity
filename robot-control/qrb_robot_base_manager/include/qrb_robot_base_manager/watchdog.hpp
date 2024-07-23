@@ -9,25 +9,13 @@
 #include <memory>
 #include <thread>
 
-#include "qrb_robot_base_manager/exception.hpp"
+#include "qrb_robot_base_manager/error.hpp"
 #include "qrc_msg_management.h"
 
 namespace qrb
 {
 namespace robot_base_manager
 {
-
-enum class WatchdogExceptionType
-{
-  ROBOT_BASE_NOT_ALIVE = 1,
-};
-
-class WatchdogException : public Exception
-{
-public:
-  WatchdogException();
-};
-
 class Watchdog
 {
 private:
@@ -42,7 +30,7 @@ public:
   static Watchdog & get_instance(int timeout_interval = 10);
   void start_watch();
   void stop_watch();
-  void register_exception_callback(std::function<void(const WatchdogException &)>);
+  void register_error_callback(std::function<void(const Error &)>);
 
 private:
   static void qrc_message_handle(struct qrc_pipe_s * pipe, void * data, std::size_t len, bool resp);
@@ -55,7 +43,7 @@ private:
   std::condition_variable watchdog_msg_cond_;
   std::thread monitor_thread_;
 
-  std::function<void(const WatchdogException &)> exception_cb_{ nullptr };
+  std::function<void(const Error &)> error_cb_{ nullptr };
 };
 
 }  // namespace robot_base_manager

@@ -9,7 +9,7 @@
 #include <memory>
 #include <mutex>
 
-#include "qrb_robot_base_manager/exception.hpp"
+#include "qrb_robot_base_manager/error.hpp"
 #include "qrc_msg_management.h"
 
 namespace qrb
@@ -23,22 +23,6 @@ enum class MotionMode
   position,
   torque,
   driver_error,  // TODO(remove) only for test
-};
-
-enum class MotionExceptionType
-{
-  OVER_POWER = 1,
-  LACK_POWER,
-  OVER_LOAD,
-  EEPROM_ERR,
-  ENCODER_ERR,
-  OTHER_ERR
-};
-
-class MotionException : public Exception
-{
-public:
-  MotionException();
 };
 
 class MotionManager
@@ -79,7 +63,7 @@ public:
 
   bool set_motion_mode(const MotionMode & mode);
 
-  void register_exception_callback(std::function<void(const MotionException &)>);
+  void register_error_callback(std::function<void(const Error &)>);
 
 private:
   struct qrc_pipe_s * pipe_ = nullptr;
@@ -93,7 +77,7 @@ private:
   MotionMode control_mode_{ MotionMode::speed };
   // TODO(remove) only for test
   bool set_emergency_result_ = false;
-  std::function<void(const MotionException &)> exception_cb_;
+  std::function<void(const Error &)> error_cb_;
 };
 
 }  // namespace robot_base_manager

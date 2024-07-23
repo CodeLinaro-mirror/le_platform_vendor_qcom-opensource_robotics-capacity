@@ -17,13 +17,6 @@ namespace qrb
 {
 namespace robot_base_manager
 {
-WatchdogException::WatchdogException() : Exception(ExceptionType::watchdog)
-{
-  init_exception_messages({ { static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE),
-      "ROBOT_BASE_NOT_"
-      "ALIVE" } });
-}
-
 Watchdog::Watchdog(int timeout_interval) : running_(false), timeout_interval_(timeout_interval) {}
 
 Watchdog & Watchdog::get_instance(int timeout_interval)
@@ -68,7 +61,7 @@ void Watchdog::qrc_message_handle(struct qrc_pipe_s *, void * data, std::size_t,
 
 void Watchdog::monitor()
 {
-  WatchdogException exception{};
+  Error error{};
 
   while (running_) {
     std::unique_lock<std::mutex> lock(watchdog_msg_mtx_);
@@ -78,19 +71,19 @@ void Watchdog::monitor()
     } else {
       std::cerr << "Watchdog warning: No message received in the last " << timeout_interval_
                 << " seconds from robot base." << std::endl;
-      exception.set_id(static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE));
-      exception.set_message(exception.get_exception_messages(
-          static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE)));
-      if (exception_cb_) {
-        exception_cb_(exception);
+      error.set_type(static_cast<int>(robot_base_error_e::ERROR_WATCHDOG));
+      error.set_message(
+          error.get_error_messages(static_cast<int>(robot_base_error_e::ERROR_WATCHDOG)));
+      if (error_cb_) {
+        error_cb_(error);
       }
     }
   }
 }
 
-void Watchdog::register_exception_callback(std::function<void(const WatchdogException &)> cb)
+void Watchdog::register_error_callback(std::function<void(const Error &)> cb)
 {
-  exception_cb_ = std::move(cb);
+  error_cb_ = std::move(cb);
 }
 
 }  // namespace robot_base_manager
