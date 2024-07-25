@@ -112,4 +112,4 @@ struct Detection
 
 }  // namespace qrb::yolo_processor
 
-#endif
+#endif  // _QRB_YOLO_PROCESSOR_BOUNDING_BOX_CPP_

@@ -69,4 +69,4 @@ private:
 
 }  // namespace qrb::yolo_processor
 
-#endif
+#endif  // _QRB_YOLO_PRE_PROCESS_CPP_

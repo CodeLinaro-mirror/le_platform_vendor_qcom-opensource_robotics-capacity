@@ -6,7 +6,7 @@
 
 namespace qrb::yolo_processor
 {
-std::size_t getSizeOfType(DataType dataType)
+std::size_t get_size_of_type(DataType dataType)
 {
   switch (dataType) {
     case DataType::INT8:

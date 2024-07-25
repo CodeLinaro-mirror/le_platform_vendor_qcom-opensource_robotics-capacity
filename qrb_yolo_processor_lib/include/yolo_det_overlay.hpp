@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef _QRB_YOLO_OVERLAY_HPP_
-#define _QRB_YOLO_OVERLAY_HPP_
+#ifndef _QRB_YOLO_DETECTION_OVERLAY_HPP_
+#define _QRB_YOLO_DETECTION_OVERLAY_HPP_
 
 #include <vector>
 
@@ -23,4 +23,4 @@ public:
 };
 
 }  // namespace qrb::yolo_processor
-#endif
+#endif // _QRB_YOLO_DETECTION_OVERLAY_HPP_
