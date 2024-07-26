@@ -9,7 +9,7 @@
 #include <memory>
 #include <mutex>
 
-#include "qrb_robot_base_manager/exception.hpp"
+#include "qrb_robot_base_manager/error.hpp"
 #include "qrc_msg_management.h"
 
 namespace qrb
@@ -37,25 +37,6 @@ struct PowerState
   uint32_t is_charging;
 };
 
-enum class ChargerExceptionType
-{
-  VOLTAGE_ERROR = 1,
-  CHARGING_CURRENT_ERROR,
-  PILE_STAT_ERROR,
-  IS_CHARGING_ERROR,
-  GET_SPEED_ERROR,
-  SM_STATE_ERROR,
-  DEV_NOT_READY_ERROR,
-  ENTER_EXCEPTION,
-  GET_ALL_ERROR
-};
-
-class ChargerException : public Exception
-{
-public:
-  ChargerException();
-};
-
 class ChargerManager
 {
 private:
@@ -80,7 +61,7 @@ public:
   bool get_charger_state();
   bool get_power_state();
 
-  void register_exception_callback(std::function<void(const ChargerException &)>);
+  void register_error_callback(std::function<void(const Error &)>);
   void register_pile_state_callback(std::function<void(const uint32_t)> cb);
   void register_charging_state_callback(std::function<void(const uint32_t)> cb);
 
@@ -94,7 +75,7 @@ private:
   PowerState current_state_{};
 
   std::function<void(const PowerState &)> power_state_cb_{ nullptr };
-  std::function<void(const ChargerException &)> exception_cb_{ nullptr };
+  std::function<void(const Error &)> error_cb_{ nullptr };
   std::function<void(const uint32_t)> pile_stats_cb_{ nullptr };
   std::function<void(const uint32_t)> charging_state_cb_{ nullptr };
 };
