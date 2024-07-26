@@ -1,27 +1,34 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qrb_audio_common_lib/audio_common.hpp"
-#include "stdio.h"
 #include <fcntl.h>
-#include <functional>
-#include <stdexcept>
 #include <string.h>
 #include <unistd.h>
 
-namespace qrb {
-namespace audio_common_lib {
+#include <functional>
+#include <stdexcept>
+
+#include "qrb_audio_common_lib/audio_common.hpp"
+#include "stdio.h"
+
+namespace qrb
+{
+namespace audio_common_lib
+{
 
 static const std::multimap<pa_sample_format_t, int> format_map{
-    {PA_SAMPLE_U8, SF_FORMAT_PCM_U8},       {PA_SAMPLE_S16NE, SF_FORMAT_PCM_16},
-    {PA_SAMPLE_S24NE, SF_FORMAT_PCM_24},    {PA_SAMPLE_S32NE, SF_FORMAT_PCM_32},
-    {PA_SAMPLE_ULAW, SF_FORMAT_ULAW},       {PA_SAMPLE_ALAW, SF_FORMAT_ALAW},
-    {PA_SAMPLE_FLOAT32NE, SF_FORMAT_FLOAT},
+  { PA_SAMPLE_U8, SF_FORMAT_PCM_U8 },
+  { PA_SAMPLE_S16NE, SF_FORMAT_PCM_16 },
+  { PA_SAMPLE_S24NE, SF_FORMAT_PCM_24 },
+  { PA_SAMPLE_S32NE, SF_FORMAT_PCM_32 },
+  { PA_SAMPLE_ULAW, SF_FORMAT_ULAW },
+  { PA_SAMPLE_ALAW, SF_FORMAT_ALAW },
+  { PA_SAMPLE_FLOAT32NE, SF_FORMAT_FLOAT },
 };
 
-CaptureStream::CaptureStream(string filepath, pa_sample_spec *sample_spec,
-                             stream_type stream_type)
-    : CommonAudioStream(filepath, sample_spec, stream_type) {
+CaptureStream::CaptureStream(string filepath, pa_sample_spec * sample_spec, stream_type stream_type)
+  : CommonAudioStream(filepath, sample_spec, stream_type)
+{
   if (!m_file_path.empty()) {
     if (sndfile_open())
       throw std::runtime_error("Open file failed");
@@ -31,19 +38,18 @@ CaptureStream::CaptureStream(string filepath, pa_sample_spec *sample_spec,
 
   init_pulse_stream();
 
-  pa_stream_set_read_callback(get_stream_handle(),
-                              CaptureStream::stream_data_callback, this);
+  pa_stream_set_read_callback(get_stream_handle(), CaptureStream::stream_data_callback, this);
 }
 
-int CaptureStream::start_stream() {
+int CaptureStream::start_stream()
+{
   pa_buffer_attr buffer_attr;
   pa_stream_flags_t flags;
   pa_cvolume volume;
-  pa_stream *stream = get_stream_handle();
+  pa_stream * stream = get_stream_handle();
 
   if (stream == nullptr || get_stream_state() != PA_STREAM_UNCONNECTED) {
-    printf("stream handle(%p) state(%d) error, start fail", stream,
-           get_stream_state());
+    printf("stream handle(%p) state(%d) error, start fail", stream, get_stream_state());
     return -EPERM;
   }
 
@@ -53,13 +59,11 @@ int CaptureStream::start_stream() {
   buffer_attr.fragsize = buffer_attr.tlength = (uint32_t)-1;
   buffer_attr.minreq = (uint32_t)-1;
 
-  pa_cvolume_set(&volume, m_sample_spec->channels,
-                 PA_VOLUME_NORM * mvolume / STREAM_VOL_MAX);
+  pa_cvolume_set(&volume, m_sample_spec->channels, PA_VOLUME_NORM * mvolume / STREAM_VOL_MAX);
 
-  if (pa_stream_connect_record(stream, /*device*/ nullptr, &buffer_attr,
-                               flags)) {
+  if (pa_stream_connect_record(stream, /*device*/ nullptr, &buffer_attr, flags)) {
     printf("pa_stream_connect_playback() failed: %s\n",
-           pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
+        pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
     return -EIO;
   }
 
@@ -71,13 +75,14 @@ int CaptureStream::start_stream() {
 
   uint32_t stream_index = pa_stream_get_index(stream);
 
-  pa_context_set_source_output_volume(CommonAudioStream::pulse_context_,
-                                      stream_index, &volume, NULL, NULL);
+  pa_context_set_source_output_volume(
+      CommonAudioStream::pulse_context_, stream_index, &volume, NULL, NULL);
 
   return 0;
 }
 
-int CaptureStream::sndfile_open() {
+int CaptureStream::sndfile_open()
+{
   int fd;
   SF_INFO snd_file_info;
   bool match_format = false;
@@ -102,8 +107,7 @@ int CaptureStream::sndfile_open() {
   snd_file_info.format |= SF_FORMAT_WAV;
 
   printf("ready to open %s\n", m_file_path.c_str());
-  if ((fd = open(m_file_path.c_str(), O_WRONLY | O_TRUNC | O_CREAT, 0666)) <
-      0) {
+  if ((fd = open(m_file_path.c_str(), O_WRONLY | O_TRUNC | O_CREAT, 0666)) < 0) {
     printf("%s: open %s failed", __func__, m_file_path);
     return -ENOMEM;
   }
@@ -116,7 +120,8 @@ int CaptureStream::sndfile_open() {
   return SF_ERR_NO_ERROR;
 }
 
-size_t CaptureStream::sndfile_transfer_data(const void *data, size_t length) {
+size_t CaptureStream::sndfile_transfer_data(const void * data, size_t length)
+{
   sf_count_t bytes = 0;
   if (data == nullptr || snd_file == nullptr) {
     printf("data or snd_file is nullptr \n");
@@ -127,16 +132,16 @@ size_t CaptureStream::sndfile_transfer_data(const void *data, size_t length) {
   return bytes;
 }
 
-void CaptureStream::stream_data_callback(pa_stream *stream, size_t length,
-                                         void *userdata) {
+void CaptureStream::stream_data_callback(pa_stream * stream, size_t length, void * userdata)
+{
   assert(stream);
   assert(length > 0);
 
-  CaptureStream *current_stream = (CaptureStream *)userdata;
+  CaptureStream * current_stream = static_cast<CaptureStream *>(userdata);
 
   while (pa_stream_readable_size(stream) > 0) {
     sf_count_t bytes;
-    const void *data;
+    const void * data;
 
     if (pa_stream_peek(stream, &data, &length) < 0) {
       printf("%s:pa_stream_peek() failed(%s)"), __func__,
@@ -148,12 +153,13 @@ void CaptureStream::stream_data_callback(pa_stream *stream, size_t length,
 
     if (current_stream->snd_file)
       bytes = current_stream->sndfile_transfer_data(data, length);
-    if (current_stream->pcm_mode) {
+    if (current_stream->pcm_mode_) {
       Stream_Event_Data s_event_data;
+      uint32_t stream_handle = get_common_stream_handle(current_stream);
+
       s_event_data.data.data_ptr = (intptr_t)data;
       s_event_data.data.data_size = length;
-      current_stream->event_cb(StreamEvent::StreamData, s_event_data,
-                               current_stream);
+      current_stream->event_cb(StreamEvent::StreamData, s_event_data, (void*)stream_handle);
       bytes = length;
     }
 
@@ -166,5 +172,5 @@ void CaptureStream::stream_data_callback(pa_stream *stream, size_t length,
   }
 }
 
-} // namespace audio_common_lib
-} // namespace qrb
+}  // namespace audio_common_lib
+}  // namespace qrb

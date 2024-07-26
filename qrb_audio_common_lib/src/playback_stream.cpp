@@ -1,41 +1,47 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qrb_audio_common_lib/audio_common.hpp"
-#include "stdio.h"
 #include <fcntl.h>
-#include <functional>
-#include <stdexcept>
 #include <string.h>
 #include <unistd.h>
 
-namespace qrb {
-namespace audio_common_lib {
+#include <functional>
+#include <stdexcept>
+
+#include "qrb_audio_common_lib/audio_common.hpp"
+#include "stdio.h"
+
+namespace qrb
+{
+namespace audio_common_lib
+{
 
 const std::multimap<pa_sample_format_t, int> format_map{
-    {PA_SAMPLE_S16NE, SF_FORMAT_PCM_S8},
-    {PA_SAMPLE_S16NE, SF_FORMAT_PCM_U8},
-    {PA_SAMPLE_S16NE, SF_FORMAT_PCM_16},
-    {PA_SAMPLE_S24NE, SF_FORMAT_PCM_24},
-    {PA_SAMPLE_S32NE, SF_FORMAT_PCM_32},
-    {PA_SAMPLE_ULAW, SF_FORMAT_ULAW},
-    {PA_SAMPLE_ALAW, SF_FORMAT_ALAW},
-    {PA_SAMPLE_FLOAT32NE, SF_FORMAT_FLOAT},
-    {PA_SAMPLE_FLOAT32NE, SF_FORMAT_DOUBLE},
+  { PA_SAMPLE_S16NE, SF_FORMAT_PCM_S8 },
+  { PA_SAMPLE_S16NE, SF_FORMAT_PCM_U8 },
+  { PA_SAMPLE_S16NE, SF_FORMAT_PCM_16 },
+  { PA_SAMPLE_S24NE, SF_FORMAT_PCM_24 },
+  { PA_SAMPLE_S32NE, SF_FORMAT_PCM_32 },
+  { PA_SAMPLE_ULAW, SF_FORMAT_ULAW },
+  { PA_SAMPLE_ALAW, SF_FORMAT_ALAW },
+  { PA_SAMPLE_FLOAT32NE, SF_FORMAT_FLOAT },
+  { PA_SAMPLE_FLOAT32NE, SF_FORMAT_DOUBLE },
 };
 
-static void stream_drain_complete(pa_stream *stream, int success,
-                                  void *userdata) {
-  CommonAudioStream *current_stream = (CommonAudioStream *)userdata;
+static void stream_drain_complete(pa_stream * stream, int success, void * userdata)
+{
+  CommonAudioStream * current_stream = static_cast<CommonAudioStream *>(userdata);
 
   printf("drain complete\n");
 
   current_stream->internal_stopstream();
 }
 
-PlaybackStream::PlaybackStream(string filepath, pa_sample_spec *sample_spec,
-                               stream_type stream_type)
-    : CommonAudioStream(filepath, sample_spec, stream_type) {
+PlaybackStream::PlaybackStream(string filepath,
+    pa_sample_spec * sample_spec,
+    stream_type stream_type)
+  : CommonAudioStream(filepath, sample_spec, stream_type)
+{
   if (!filepath.empty()) {
     if (sndfile_open()) {
       throw std::runtime_error("Open file failed");
@@ -47,21 +53,20 @@ PlaybackStream::PlaybackStream(string filepath, pa_sample_spec *sample_spec,
   init_pulse_stream();
 
   if (!m_file_path.empty()) {
-    pa_stream_set_write_callback(get_stream_handle(),
-                                 PlaybackStream::stream_data_callback, this);
+    pa_stream_set_write_callback(get_stream_handle(), PlaybackStream::stream_data_callback, this);
   }
 }
 
-int PlaybackStream::start_stream() {
+int PlaybackStream::start_stream()
+{
   pa_buffer_attr buffer_attr;
   pa_stream_flags_t flags;
   pa_cvolume volume;
 
   printf("PlaybackStream::start_stream enter\n");
-  if (get_stream_handle() == nullptr ||
-      get_stream_state() != PA_STREAM_UNCONNECTED) {
-    printf("stream handle(%p) state(%d) error, start fail", get_stream_handle(),
-           get_stream_state());
+  if (get_stream_handle() == nullptr || get_stream_state() != PA_STREAM_UNCONNECTED) {
+    printf(
+        "stream handle(%p) state(%d) error, start fail", get_stream_handle(), get_stream_state());
     return -EPERM;
   }
 
@@ -71,20 +76,20 @@ int PlaybackStream::start_stream() {
   buffer_attr.fragsize = buffer_attr.tlength = (uint32_t)-1;
   buffer_attr.minreq = (uint32_t)-1;
 
-  pa_cvolume_set(&volume, m_sample_spec->channels,
-                 PA_VOLUME_NORM * mvolume / STREAM_VOL_MAX);
+  pa_cvolume_set(&volume, m_sample_spec->channels, PA_VOLUME_NORM * mvolume / STREAM_VOL_MAX);
 
-  if (pa_stream_connect_playback(get_stream_handle(), /*device*/ nullptr,
-                                 &buffer_attr, flags, &volume, nullptr)) {
+  if (pa_stream_connect_playback(
+          get_stream_handle(), /*device*/ nullptr, &buffer_attr, flags, &volume, nullptr)) {
     printf("pa_stream_connect_playback() failed: %s\n",
-           pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
+        pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
     return -EIO;
   }
 
   return 0;
 }
 
-int PlaybackStream::sndfile_open() {
+int PlaybackStream::sndfile_open()
+{
   int fd;
   SF_INFO snd_file_info;
   int sf_errno;
@@ -104,8 +109,7 @@ int PlaybackStream::sndfile_open() {
   }
 
   /* get spec from file */
-  sf_errno = sf_command(snd_file, SFC_GET_CURRENT_SF_INFO, &snd_file_info,
-                        sizeof(snd_file_info));
+  sf_errno = sf_command(snd_file, SFC_GET_CURRENT_SF_INFO, &snd_file_info, sizeof(snd_file_info));
   if (sf_errno) {
     printf("snd file SFC_GET_CURRENT_SF_INFO failed");
     return -SF_ERR_UNRECOGNISED_FORMAT;
@@ -127,13 +131,13 @@ int PlaybackStream::sndfile_open() {
   m_sample_spec->channels = (uint8_t)snd_file_info.channels;
 
   // channel map
-  pa_channel_map_init_extend(&channel_map, m_sample_spec->channels,
-                             PA_CHANNEL_MAP_DEFAULT);
+  pa_channel_map_init_extend(&channel_map, m_sample_spec->channels, PA_CHANNEL_MAP_DEFAULT);
   /* get spec from file end */
   return SF_ERR_NO_ERROR;
 }
 
-size_t PlaybackStream::sndfile_transfer_data(void *data, size_t length) {
+size_t PlaybackStream::sndfile_transfer_data(void * data, size_t length)
+{
   sf_count_t bytes = 0;
   if (data == nullptr || snd_file == nullptr) {
     printf("data or snd_file is nullptr \n");
@@ -144,14 +148,14 @@ size_t PlaybackStream::sndfile_transfer_data(void *data, size_t length) {
   return bytes;
 }
 
-void PlaybackStream::stream_data_callback(pa_stream *stream, size_t length,
-                                          void *userdata) {
+void PlaybackStream::stream_data_callback(pa_stream * stream, size_t length, void * userdata)
+{
   assert(stream);
   assert(length > 0);
 
-  PlaybackStream *current_stream = (PlaybackStream *)userdata;
+  PlaybackStream * current_stream = static_cast<PlaybackStream *>(userdata);
 
-  void *buf_pulse;
+  void * buf_pulse;
   size_t bytes_written;
   size_t bytes_read = 0;
 
@@ -159,18 +163,15 @@ void PlaybackStream::stream_data_callback(pa_stream *stream, size_t length,
     bytes_written = length;
     if ((pa_stream_begin_write(stream, &buf_pulse, &bytes_written)) < 0) {
       printf("%s:pa_stream_begin_write failed(%s)\n", __func__,
-             pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
+          pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
       current_stream->internal_stopstream();
     }
 
-    bytes_read = current_stream->sndfile_transfer_data(
-        buf_pulse, (sf_count_t)bytes_written);
+    bytes_read = current_stream->sndfile_transfer_data(buf_pulse, (sf_count_t)bytes_written);
 
     if (bytes_read > 0)
-      if (pa_stream_write(stream, buf_pulse, bytes_written, nullptr, 0,
-                          PA_SEEK_RELATIVE)) {
-        printf(
-            "%s:pa_stream_write failed(%s)\n", __func__,
+      if (pa_stream_write(stream, buf_pulse, bytes_written, nullptr, 0, PA_SEEK_RELATIVE)) {
+        printf("%s:pa_stream_write failed(%s)\n", __func__,
             pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
       } else
         pa_stream_cancel_write(stream);
@@ -183,12 +184,10 @@ void PlaybackStream::stream_data_callback(pa_stream *stream, size_t length,
           current_stream->repeat_count--;
       } else {
         printf("EOF\n");
-        pa_operation *o;
+        pa_operation * o;
         pa_stream_set_write_callback(stream, nullptr, nullptr);
-        if (!(o = pa_stream_drain(stream, stream_drain_complete,
-                                  current_stream))) {
-          printf(
-              "pa_stream_drain failed(%s)\n",
+        if (!(o = pa_stream_drain(stream, stream_drain_complete, current_stream))) {
+          printf("pa_stream_drain failed(%s)\n",
               pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
         }
         pa_operation_unref(o);
@@ -205,5 +204,5 @@ void PlaybackStream::stream_data_callback(pa_stream *stream, size_t length,
   }
 }
 
-} // namespace audio_common_lib
-} // namespace qrb
+}  // namespace audio_common_lib
+}  // namespace qrb
