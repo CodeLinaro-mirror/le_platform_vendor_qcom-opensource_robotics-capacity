@@ -1,0 +1,152 @@
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+
+#ifndef QRB_AUDIO_COMMON__AUDIO_COMMON_HPP_
+#define QRB_AUDIO_COMMON__AUDIO_COMMON_HPP_
+
+#include <map>
+#include <functional>
+#include <thread>
+#include <pulse/pulseaudio.h>
+#include <set>
+#include <sndfile.h>
+#include <string>
+
+using namespace std;
+
+namespace qrb {
+namespace audio_common_lib {
+
+#define DEFAULT_VALUE (uint32_t) - 1
+#define TIME_EVENT_USEC 50000
+#define STREAM_VOL_MAX 100
+#define STREAM_VOL_MIN 0
+
+typedef enum {
+  StreamInvalid,
+  StreamPlayback,
+  StreamCapture,
+} stream_type;
+
+enum class StreamEvent {
+  StreamStoped,
+  StreamTimestamp,
+  StreamData,
+};
+
+union Stream_Event_Data {
+  struct {
+    intptr_t data_ptr;
+    size_t data_size;
+  } data;
+  float usec;
+};
+
+struct audio_stream_info {
+  uint8_t format = 16;
+  uint32_t rate = 16000;
+  uint8_t channels = 2;
+  stream_type type = StreamInvalid;
+  string file_path = "";
+  uint8_t volume = 0;
+  string device = "";
+  bool need_timestamp = false;
+  bool pcm_mode = false;
+  int32_t repeat = 0;
+};
+
+using stream_event_callback_func =
+    std::function<void(StreamEvent, Stream_Event_Data, void *)>;
+
+class CommonAudioStream {
+private:
+  pa_stream_state_t stream_state_ = PA_STREAM_UNCONNECTED;
+  pa_stream *stream_handle_ = nullptr;
+  static pa_context_state_t pulse_context_state_;
+
+  static pa_threaded_mainloop *init_pulse_env();
+  static void clean_pulse_mainloop();
+
+protected:
+  bool pcm_mode = false;
+  static pa_threaded_mainloop *pulse_mainloop_;
+  static pa_mainloop_api *pulse_mainloop_api_;
+  static pa_context *pulse_context_;
+  static pa_time_event *pulse_context_time_event_;
+  static std::set<CommonAudioStream *> timestamp_streams_;
+
+  CommonAudioStream(string filepath, pa_sample_spec *sample_spec,
+                    stream_type stream_type);
+  void init_pulse_stream();
+  static void pulse_stream_update_timing_callback(pa_stream *stream,
+                                                  int success, void *userdata);
+  static void pulse_context_time_event_callback(pa_mainloop_api *m,
+                                                pa_time_event *e,
+                                                const struct timeval *t,
+                                                void *userdata);
+  static int register_stream_timestamp_event(CommonAudioStream *stream_handle);
+  static void
+  deregister_stream_timestamp_event(CommonAudioStream *stream_handle);
+  static void pulse_context_state_callback(pa_context *context, void *userdata);
+  static void pulse_stream_state_callback(pa_stream *stream, void *userdata);
+  static void stream_underflow_callback(pa_stream *stream, void *userdata);
+  static void stream_overflow_callback(pa_stream *stream, void *userdata);
+  static void check_context_ready();
+
+public:
+  stream_type type = StreamInvalid;
+  stream_event_callback_func event_cb;
+  pa_sample_spec *m_sample_spec = nullptr;
+  float mvolume = 50;
+  uint8_t repeat_count = 0;
+
+  string m_file_path;
+  SNDFILE *snd_file = nullptr;
+
+  virtual ~CommonAudioStream();
+  static CommonAudioStream *
+  audio_stream_open(const audio_stream_info &stream_info,
+                    stream_event_callback_func event_callback);
+
+  virtual int start_stream();
+  int pause_stream(bool pause);
+  int mute_stream(bool mute);
+  int stop_stream();
+  void internal_stopstream();
+  int close_stream();
+  virtual int sndfile_open() = 0;
+
+  void set_stream_state(pa_stream_state_t next_stream_state) {
+    stream_state_ = next_stream_state;
+  }
+  pa_stream_state_t get_stream_state(void) { return stream_state_; }
+
+  pa_stream *get_stream_handle(void) { return stream_handle_; }
+};
+
+class PlaybackStream : public CommonAudioStream {
+public:
+  PlaybackStream(string filepath, pa_sample_spec *sample_spec,
+                 stream_type stream_type);
+  virtual int sndfile_open();
+  int start_stream();
+  static void stream_data_callback(pa_stream *stream, size_t length,
+                                   void *userdata);
+  size_t sndfile_transfer_data(void *data, size_t length);
+};
+
+class CaptureStream : public CommonAudioStream {
+public:
+  CaptureStream(string filepath, pa_sample_spec *sample_spec,
+                stream_type stream_type);
+  virtual int sndfile_open();
+  int start_stream();
+  static void stream_data_callback(pa_stream *stream, size_t length,
+                                   void *userdata);
+  size_t sndfile_transfer_data(const void *data, size_t length);
+};
+
+} // namespace audio_common_lib
+} // namespace qrb
+
+#endif
