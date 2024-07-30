@@ -54,11 +54,13 @@ void MotionManager::qrc_message_handle(void * data)
       get_instance().set_position_ack_ = true;
       std::cout << "MotionManager: set position success" << std::endl;
       break;
+#ifdef ENABLE_TEST
     case control_msg_type_e::SET_EMERGENCY:
       get_instance().set_emergency_ack_ = true;
       get_instance().set_emergency_result_ = msg->data.emergency == 1;
       std::cout << "MotionManager: set emergency result: " << msg->data.emergency << std::endl;
       break;
+#endif
     case control_msg_type_e::MOTOR_DRIVER_STATUS:
       std::cout << "MotionManager: motor driver error: " << msg->data.motor_driver_status
                 << std::endl;
@@ -135,7 +137,7 @@ void MotionManager::stop()
   }
 }
 
-// TODO(remove) only for test
+#ifdef ENABLE_TEST
 bool MotionManager::set_emergency(bool enable)
 {
   motion_control_msg_s msg{};
@@ -152,6 +154,7 @@ bool MotionManager::set_emergency(bool enable)
   }
   return set_emergency_result_;
 }
+#endif
 
 bool MotionManager::set_motion_mode(const MotionMode & mode)
 {

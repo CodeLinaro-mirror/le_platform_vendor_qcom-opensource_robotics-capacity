@@ -38,6 +38,10 @@ add_library(${PROJECT_NAME} SHARED
 
 target_link_libraries(${PROJECT_NAME} qrc)
 
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
+
 install(
   DIRECTORY include/
   DESTINATION include
