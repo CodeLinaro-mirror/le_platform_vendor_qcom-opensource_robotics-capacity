@@ -82,34 +82,6 @@ private:
   // ToSelf
 };
 
-// struct to describe a yolo detection object
-struct Detection
-{
-  BoundingBox bbox;
-  float score;
-  std::string label;
-
-  // constructor
-  Detection(float x,
-      float y,
-      float w,
-      float h,
-      BoundingBox::Format box_fmt,
-      float score,
-      const std::string & label)
-    : bbox({ x, y, w, h }, box_fmt), score(score), label(label)
-  {
-  }
-
-  Detection(std::initializer_list<float> array,
-      BoundingBox::Format box_fmt,
-      float score,
-      const std::string & label)
-    : bbox(array, box_fmt), score(score), label(label)
-  {
-  }
-};
-
 }  // namespace qrb::yolo_processor
 
 #endif  // _QRB_YOLO_PROCESSOR_BOUNDING_BOX_CPP_

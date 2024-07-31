@@ -14,21 +14,35 @@ namespace qrb::yolo_processor
 class YoloDetPostProcessor
 {
 public:
+  /**
+   * \brief YoloDetPostProcessor Constructor
+   * \param label_file Yaml file path that contains the "class_id <--> string" mapping
+   * \param score_thres Score threshold (0~1) for NMS(non-maximum-suppression)
+   * \param iou_thres Iou threshold (0~1) for NMS(non-maximum-suppression)
+   */
   YoloDetPostProcessor(const std::string & label_file,
-      float score_thres = 0.5,
-      float iou_thres = 0.3);
+      float score_thres = 0.5f,
+      float iou_thres = 0.3f,
+      float eta = 1.f,
+      int top_k = 0);
   ~YoloDetPostProcessor() = default;
 
   /**
-   * \brief This function accepts tensors as input and filter out objects as per the preset
-   * score threshold and NMS threshold
+   * \brief Handle the output tensors of YOLO detection model and return instance info,
+   * including bounding box / score / label
+   * \param tensors Tensors output from YOLO segmentation model.
+   * \param instances (Output) Detected instances info will be stored here
    */
-  std::vector<Detection> process(const std::vector<Tensor> & tensors);
+  void process(const std::vector<Tensor> & tensors, std::vector<YoloInstance> & instances);
 
 private:
   std::map<int, std::string> label_map_;
+
+  // member for NMS
   float score_thres_;
   float iou_thres_;
+  float eta_;
+  int top_k_;
 };
 
 }  // namespace qrb::yolo_processor

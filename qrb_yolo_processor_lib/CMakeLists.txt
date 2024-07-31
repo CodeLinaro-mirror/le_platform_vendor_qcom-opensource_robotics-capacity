@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(qrb_yolo_processor VERSION 1.0.0)
+project(qrb_yolo_processor VERSION 1.1.0)
 
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
@@ -19,7 +19,9 @@ include_directories(${OpenCV_INCLUDE_DIRS})
 add_library(${PROJECT_NAME} SHARED
   src/yolo_preprocess.cpp
   src/yolo_det_postprocess.cpp
+  src/yolo_seg_postprocess.cpp
   src/yolo_det_overlay.cpp
+  src/yolo_seg_overlay.cpp
   src/bounding_box.cpp
   src/common.cpp
 )

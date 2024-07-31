@@ -47,6 +47,50 @@ struct Tensor
 };
 
 /**
+ * \brief YOLO instance info structure
+ */
+struct YoloInstance
+{
+  BoundingBox bbox;
+  float score;
+  std::string label;
+  std::vector<uint8_t> mask;
+
+  // constructor
+  YoloInstance(float x,
+      float y,
+      float w,
+      float h,
+      BoundingBox::Format box_fmt,
+      float score,
+      const std::string & label)
+    : bbox({ x, y, w, h }, box_fmt), score(score), label(label)
+  {
+  }
+
+  YoloInstance(float x,
+      float y,
+      float w,
+      float h,
+      BoundingBox::Format box_fmt,
+      float score,
+      const std::string & label,
+      const std::vector<uint8_t> & mask)
+    : bbox({ x, y, w, h }, box_fmt), score(score), label(label), mask(mask)
+  {
+  }
+
+  YoloInstance(std::initializer_list<float> array,
+      BoundingBox::Format box_fmt,
+      float score,
+      const std::string & label)
+    : bbox(array, box_fmt), score(score), label(label)
+  {
+  }
+};
+
+
+/**
  * \brief make CV_TYPE as per DataType::dtype and channel number
  * \param dtype data type
  * \param channel channel number

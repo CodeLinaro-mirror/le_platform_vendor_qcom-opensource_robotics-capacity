@@ -6,12 +6,13 @@
 #include "opencv2/core.hpp"
 #include "opencv2/imgproc.hpp"
 #include "opencv2/opencv.hpp"
-#include "overlay.hpp"
+#include "yolo_seg_overlay.hpp"
 
 namespace qrb::yolo_processor
 {
-void YoloSegOverlay::draw_inplace(std::vector<Detection> & detections, cv::Mat & img)
+void YoloSegOverlay::draw_inplace(std::vector<YoloInstance> & detections, cv::Mat & img)
 {
+  // overlay bounding box info
   for (auto & det : detections) {
     // TLWH format
     BoundingBox::Format box_fmt = BoundingBox::Format::TLWH;
@@ -37,6 +38,32 @@ void YoloSegOverlay::draw_inplace(std::vector<Detection> & detections, cv::Mat &
     cv::putText(img, text.str(), cv::Point(x, y + baseline), cv::FONT_HERSHEY_SIMPLEX, fontScale,
         cv::Scalar(255, 255, 255), thickness);
   }
+
+  // overlay mask
+
+  //merge all mask together
+  cv::Mat merged_mask(160, 160, CV_8UC1, cv::Scalar(0));
+  for (auto & det : detections) {
+    cv::Mat mask(160, 160, CV_8UC1, det.mask.data());
+    cv::add(mask, merged_mask, merged_mask);
+  }
+
+  // scale mask to 640x640
+  cv::Mat resized_image;
+  cv::resize(merged_mask, resized_image, cv::Size(), 4, 4, cv::INTER_LINEAR);
+
+  // create a color mask
+  cv::Mat colorMask = cv::Mat::zeros(resized_image.size(), CV_8UC3);
+  cv::Vec3b color(0, 0, 255);  // red
+  for (int i = 0; i < resized_image.rows; ++i) {
+    for (int j = 0; j < resized_image.cols; ++j) {
+      if (resized_image.at<uchar>(i, j) != 0) {
+        colorMask.at<cv::Vec3b>(i, j) = color;
+      }
+    }
+  }
+  double beta = 0.5;
+  cv::addWeighted(img, 1.0, colorMask, beta, 0.0, img);
 }
 
 }  // namespace qrb::yolo_processor

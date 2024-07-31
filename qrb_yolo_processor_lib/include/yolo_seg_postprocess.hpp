@@ -14,17 +14,78 @@ namespace qrb::yolo_processor
 class YoloSegPostProcessor
 {
 public:
+  /**
+   * \brief YoloSegPostProcessor Constructor
+   * \param label_file Yaml file path that contains the "class_id <--> string" mapping
+   * \param score_thres Score threshold (0~1) for NMS(non-maximum-suppression)
+   * \param iou_thres Iou threshold (0~1) for NMS(non-maximum-suppression)
+   */
   YoloSegPostProcessor(const std::string & label_file,
-      float score_thres = 0.5,
-      float iou_thres = 0.3);
+      float score_thres = 0.5f,
+      float iou_thres = 0.3f,
+      float eta = 1.f,
+      int top_k = 0);
   ~YoloSegPostProcessor() = default;
 
-  std::vector<Detection> process(const std::vector<Tensor> & tensors);
+  /**
+   * \brief Handle the output tensors of YOLO segmentation model and return instance
+   * info, including bounding box / score / label / binary mask
+   * \param tensors Tensors output from YOLO segmentation model.
+   * \param instances (Output) Detected instances info will be stored here
+   */
+  void process(const std::vector<Tensor> & tensors, std::vector<YoloInstance> & instances);
 
 private:
+  /**
+   * \brief Validate input params for class method "process"
+   * \details TFLite model output 3 tensors shown below, N means the detected object count in one
+   * inference cycle, and is a fixed value up to model
+   *   - tensors[0] --> bbox tensor with shape float32[1,N,4], store the coordinate info of bouding
+   *     box for N objects
+   *   - tensors[1] --> score tensor with shape float32[1,N], store confidence of N objeces
+   *   - tensors[2] --> mask tensor with shape float32[1,N,32]
+   *   - tensors[3] --> label tensor with shape float32[1,N], store label index of N objeces
+   *   - tensors[4] --> proto-mask tensor with shape float32[1,32,160,160]
+   * \param tensors Tensors output from YOLO segmentation model.
+   */
+  void validate_input_params(const std::vector<Tensor> & tensors);
+
+  /**
+   * \brief Calculate binary mask(in mono8 format) for detected objects
+   * \param mask_in 2D vector with shape [n, mask_dim].
+   * \param protos  2D vector with shape [mask_dim, mask_h*mask_w].
+   * \param bboxes  2D vector with shape [n, 4].
+   * \param input_shape Size of original input image.
+   * \param bin_masks (output) 2D vector with shape [n, mask_h * mask_w], final binary mask for
+   * objects will store here
+   */
+  void process_mask(const std::vector<std::vector<float>> & protos,
+      const std::vector<std::vector<float>> & mask_in,
+      const std::vector<BoundingBox> & bboxes,
+      const std::vector<int> & input_shape,
+      std::vector<std::vector<uint8_t>> & bin_masks);
+
+  /**
+   * \brief Performs non-maximum-suppression to filter out valid object.
+   * \param tensors Tensors output from YOLO segmentation model.
+   * \param score_thres Object with score higher than threshold will be kept
+   * \param iou_thres iou(intersection over union) threshold to filter overlapping bbox
+   * \param indices (Output) Indices of valid object after NMS.
+   */
+  void non_maximum_suppression(const std::vector<Tensor> & tensors,
+      const float score_thres,
+      const float iou_thres,
+      std::vector<int> & indices,
+      const float eta,
+      const int top_k);
+
   std::map<int, std::string> label_map_;
+
+  // member for NMS
   float score_thres_;
   float iou_thres_;
+  float eta_;
+  int top_k_;
 };
 
 }  // namespace qrb::yolo_processor

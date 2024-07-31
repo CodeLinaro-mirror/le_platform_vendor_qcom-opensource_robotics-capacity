@@ -10,13 +10,12 @@
 
 namespace qrb::yolo_processor
 {
-
-void YoloDetOverlay::draw_inplace(std::vector<Detection> & detections, cv::Mat & img)
+void YoloDetOverlay::draw_inplace(std::vector<YoloInstance> & instances, cv::Mat & img)
 {
-  for (auto & det : detections) {
+  for (auto & instance : instances) {
     // TLWH format
     BoundingBox::Format box_fmt = BoundingBox::Format::TLWH;
-    BoundingBox tlwh_box = det.bbox.to_fmt(box_fmt);
+    BoundingBox tlwh_box = instance.bbox.to_fmt(box_fmt);
     float x = tlwh_box[0];
     float y = tlwh_box[1];
     float w = tlwh_box[2];
@@ -25,7 +24,7 @@ void YoloDetOverlay::draw_inplace(std::vector<Detection> & detections, cv::Mat &
     cv::rectangle(img, cv::Rect(x, y, w, h), cv::Scalar(0, 0, 255), 1);
 
     std::stringstream text;
-    text << det.label << ": " << std::fixed << std::setprecision(2) << det.score;
+    text << instance.label << ": " << std::fixed << std::setprecision(2) << instance.score;
     int baseline = 0;
     double fontScale = 0.5;
     int thickness = 1;
