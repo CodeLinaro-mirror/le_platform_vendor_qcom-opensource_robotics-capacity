@@ -16,8 +16,10 @@ namespace qrb::yolo_processor
 {
 YoloDetPostProcessor::YoloDetPostProcessor(const std::string & label_file,
     float score_thres,
-    float iou_thres)
-  : score_thres_(score_thres), iou_thres_(iou_thres)
+    float iou_thres,
+    float eta,
+    int top_k)
+  : score_thres_(score_thres), iou_thres_(iou_thres), eta_(eta), top_k_(top_k)
 {
   // args range check
   auto out_of_range = [](float value) { return value <= 0.0f || value >= 1.0f; };
@@ -41,10 +43,9 @@ YoloDetPostProcessor::YoloDetPostProcessor(const std::string & label_file,
   }
 }
 
-
-std::vector<Detection> YoloDetPostProcessor::process(const std::vector<Tensor> & tensors)
+void YoloDetPostProcessor::process(const std::vector<Tensor> & tensors,
+    std::vector<YoloInstance> & instances)
 {
-  std::vector<Detection> detections;
   std::ostringstream oss;
 
   /**
@@ -58,7 +59,7 @@ std::vector<Detection> YoloDetPostProcessor::process(const std::vector<Tensor> &
    *   - tensors[2] --> label tensor with shape float32[1,N], store label index of N objeces
    */
   if (tensors.size() != 3) {
-    oss << "Expect 3 tensors, but got: " << tensors.size();
+    oss << "Expect 3 tensors but got " << tensors.size();
     throw std::invalid_argument(oss.str());
   }
 
@@ -145,13 +146,11 @@ std::vector<Detection> YoloDetPostProcessor::process(const std::vector<Tensor> &
   cv::dnn::NMSBoxes(vec_bbox, vec_score, score_thres_, iou_thres_, indices);
 
   for (std::vector<int>::iterator it = indices.begin(); it != indices.end(); ++it) {
-    Detection detection(vec_bbox[*it].x, vec_bbox[*it].y, vec_bbox[*it].width, vec_bbox[*it].height,
-        BoundingBox::Format::TLWH, vec_score[*it], vec_class[*it]);
+    YoloInstance instance(vec_bbox[*it].x, vec_bbox[*it].y, vec_bbox[*it].width,
+        vec_bbox[*it].height, BoundingBox::Format::TLWH, vec_score[*it], vec_class[*it]);
 
-    detections.push_back(detection);
+    instances.push_back(instance);
   }
-
-  return detections;
 }
 
 }  // namespace qrb::yolo_processor

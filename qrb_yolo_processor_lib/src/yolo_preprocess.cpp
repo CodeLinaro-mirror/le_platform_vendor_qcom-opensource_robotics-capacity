@@ -21,7 +21,7 @@ YoloPreProcessor::YoloPreProcessor(std::array<int, 4> & shape, DataType dtype)
   }
 }
 
-bool YoloPreProcessor::process_core(const cv::Mat & img, void * const buf, const int size)
+bool YoloPreProcessor::process(const cv::Mat & img, void * const buf, const int size)
 {
   if (buf == nullptr) {
     std::cerr << "buf nullptr" << std::endl;
@@ -63,23 +63,6 @@ bool YoloPreProcessor::process_core(const cv::Mat & img, void * const buf, const
   final_data /= 255.0;
 
   return true;
-}
-
-
-bool YoloPreProcessor::process(const std::string & img_path, void * const buf, const int size)
-{
-  if (buf == nullptr) {
-    std::cerr << "buf nullptr" << std::endl;
-    return false;
-  }
-
-  cv::Mat img = cv::imread(img_path);
-  return process_core(img, buf, size);
-}
-
-bool YoloPreProcessor::process(const cv::Mat & img, void * const buf, const int size)
-{
-  return process_core(img, buf, size);
 }
 
 }  // namespace qrb::yolo_processor

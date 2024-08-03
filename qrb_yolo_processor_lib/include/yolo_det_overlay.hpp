@@ -18,8 +18,10 @@ public:
 
   /**
    * \brief draw bounding boxes on the given cv::Mat object in an in-place manner.
+   * \param instances Contains the detected instances info.
+   * \param img The instance info will be overlaid onto this image.
    */
-  void draw_inplace(std::vector<Detection> & detections, cv::Mat & img);
+  void draw_inplace(std::vector<YoloInstance> & instances, cv::Mat & img);
 };
 
 }  // namespace qrb::yolo_processor
