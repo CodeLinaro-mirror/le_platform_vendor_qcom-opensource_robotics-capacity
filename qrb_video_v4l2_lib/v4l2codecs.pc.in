@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@CMAKE_INSTALL_PREFIX@/@CMAKE_INSTALL_LIBDIR@
+includedir=@CMAKE_INSTALL_PREFIX@/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: libvideocodecs
+Description: V4l2Codecs is a library to access video hardware codecs through v4l2 interface.
+Version: @CMAKE_PROJECT_VERSION@
+Libs: -L${libdir} -lv4l2codecs
+Cflags: -I${includedir}/qrb_video
