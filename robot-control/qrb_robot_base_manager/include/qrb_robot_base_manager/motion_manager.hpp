@@ -22,7 +22,9 @@ enum class MotionMode
   speed,
   position,
   torque,
-  driver_error,  // TODO(remove) only for test
+#ifdef ENABLE_TEST
+  driver_error,
+#endif
 };
 
 class MotionManager
@@ -58,8 +60,9 @@ public:
   /// quick stop
   void stop();
 
-  // TODO(remove) only for test
+#ifdef ENABLE_TEST
   bool set_emergency(bool enable);
+#endif
 
   bool set_motion_mode(const MotionMode & mode);
 
@@ -71,12 +74,12 @@ private:
   std::condition_variable msg_cond_;
   bool set_position_ack_ = false;
   bool set_control_mode_ack_ = false;
-  // TODO(remove) only for test
+#ifdef ENABLE_TEST
   bool set_emergency_ack_ = false;
-
-  MotionMode control_mode_{ MotionMode::speed };
-  // TODO(remove) only for test
   bool set_emergency_result_ = false;
+#endif
+  MotionMode control_mode_{ MotionMode::speed };
+
   std::function<void(const Error &)> error_cb_;
 };
 
