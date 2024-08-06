@@ -43,7 +43,7 @@ private:
    *   - tensors[0] --> bbox tensor with shape float32[1,N,4], store the coordinate info of bouding
    *     box for N objects
    *   - tensors[1] --> score tensor with shape float32[1,N], store confidence of N objeces
-   *   - tensors[2] --> mask tensor with shape float32[1,N,32]
+   *   - tensors[2] --> mask tensor with shape float32[1,32,N]
    *   - tensors[3] --> label tensor with shape float32[1,N], store label index of N objeces
    *   - tensors[4] --> proto-mask tensor with shape float32[1,32,160,160]
    * \param tensors Tensors output from YOLO segmentation model.
@@ -55,15 +55,32 @@ private:
    * \param mask_in 2D vector with shape [n, mask_dim].
    * \param protos  2D vector with shape [mask_dim, mask_h*mask_w].
    * \param bboxes  2D vector with shape [n, 4].
-   * \param input_shape Size of original input image.
+   * \param input_width width of image input required by model
+   * \param input_height height of image input required by model
+   * \param mask_width width of mask output by model
+   * \param mask_height height of mask output by model
    * \param bin_masks (output) 2D vector with shape [n, mask_h * mask_w], final binary mask for
    * objects will store here
    */
   void process_mask(const std::vector<std::vector<float>> & protos,
       const std::vector<std::vector<float>> & mask_in,
       const std::vector<BoundingBox> & bboxes,
-      const std::vector<int> & input_shape,
+      const int input_width,
+      const int input_height,
+      const int mask_width,
+      const int mask_height,
       std::vector<std::vector<uint8_t>> & bin_masks);
+
+  /**
+   * \brief Zero out pixels that outside the bounding box range, i.e., crop the mask that
+   * doesn't belong to detected instance.
+   */
+  void crop_masks(std::vector<std::vector<uint8_t>> & bin_masks,
+      const std::vector<BoundingBox> & bboxes,
+      const int input_width,
+      const int input_height,
+      const int mask_width,
+      const int mask_height);
 
   /**
    * \brief Performs non-maximum-suppression to filter out valid object.

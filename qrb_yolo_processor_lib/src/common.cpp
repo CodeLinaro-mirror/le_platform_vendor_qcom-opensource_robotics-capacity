@@ -71,4 +71,18 @@ int make_cvtype(DataType dtype, int channel)
   return cvType;
 }
 
+std::string get_tensor_shape_str(const Tensor & tensor)
+{
+  std::ostringstream oss;
+  oss <<  tensor.name << ": dtype=" << static_cast<int>(tensor.dtype) << ", shape=[";
+
+  for (size_t i = 0; i < tensor.shape.size(); ++i) {
+    oss << tensor.shape[i];
+    oss << ",";
+  }
+  oss << "]";
+  std::cout << oss.str() << std::endl;
+  return oss.str();
+}
+
 }  // namespace qrb::yolo_processor

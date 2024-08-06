@@ -45,6 +45,7 @@ struct Tensor
   std::string name;              // name of tensor
   DataType dtype;                // data type of tensor
 };
+std::string get_tensor_shape_str(const Tensor & tensor);
 
 /**
  * \brief YOLO instance info structure
