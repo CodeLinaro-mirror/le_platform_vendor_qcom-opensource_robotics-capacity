@@ -6,24 +6,28 @@
 
 #include <pulse/pulseaudio.h>
 #include <sndfile.h>
+
 #include <string>
-#include "qrb_audio_common_lib/audio_common_wrapper.hpp"
+
 #include "qrb_audio_common_lib/audio_common.hpp"
+#include "qrb_audio_common_lib/audio_common_wrapper.hpp"
 
 using namespace std;
 
-namespace qrb {
-namespace audio_common_lib {
+namespace qrb
+{
+namespace audio_common_lib
+{
 
-intptr_t audio_stream_open(const audio_stream_info &stream_info,
-                           stream_event_callback_func event_callback);
-int audio_stream_start(intptr_t stream);
-int audio_stream_mute(intptr_t stream, bool mute);
-int audio_stream_stop(intptr_t stream);
-int audio_stream_close(intptr_t stream);
+uint32_t audio_stream_open(const audio_stream_info & stream_info,
+    stream_event_callback_func event_callback);
+int audio_stream_start(uint32_t stream_handle);
+int audio_stream_mute(uint32_t stream_handle, bool mute);
+int audio_stream_stop(uint32_t stream_handle);
+int audio_stream_close(uint32_t stream_handle);
+size_t audio_stream_write(uint32_t stream_handle, size_t length, void * buf);
 
-size_t audio_stream_write(intptr_t stream, size_t length, void *buf);
-} // namespace audio_common_lib
-} // namespace qrb
+}  // namespace audio_common_lib
+}  // namespace qrb
 
 #endif

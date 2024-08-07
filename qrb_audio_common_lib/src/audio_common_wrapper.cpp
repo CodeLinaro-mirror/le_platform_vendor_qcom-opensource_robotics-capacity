@@ -2,82 +2,96 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include "qrb_audio_common_lib/audio_common_wrapper.hpp"
-#include "stdio.h"
+
 #include <fcntl.h>
-#include <set>
-#include <stdexcept>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-namespace qrb {
-namespace audio_common_lib {
+#include <set>
+#include <stdexcept>
 
-intptr_t audio_stream_open(const audio_stream_info &stream_info,
-                           stream_event_callback_func event_callback) {
-  return (intptr_t)CommonAudioStream::audio_stream_open(stream_info,
-                                                        event_callback);
+#include "stdio.h"
+
+namespace qrb
+{
+namespace audio_common_lib
+{
+
+uint32_t audio_stream_open(const audio_stream_info & stream_info,
+    stream_event_callback_func event_callback)
+{
+  uint32_t stream_handle = 0;
+  stream_handle = (CommonAudioStream::audio_stream_open(stream_info, event_callback));
+  return stream_handle;
 }
 
-int audio_stream_start(intptr_t stream) {
-  if (stream) {
-    CommonAudioStream *current_stream = ((CommonAudioStream *)stream);
+int audio_stream_start(uint32_t stream_handle)
+{
+  CommonAudioStream * current_stream = CommonAudioStream::get_stream(stream_handle);
 
-    if (current_stream)
-      return current_stream->start_stream();
-  } else {
-    printf("Invailed ptr\n");
-    return -EIO;
+  if (current_stream != nullptr)
+    return current_stream->start_stream();
+  else {
+    printf("Invailed stream_handle\n");
   }
+
+  return -EIO;
 }
 
-int audio_stream_mute(intptr_t stream, bool mute) {
-  if (stream) {
-    CommonAudioStream *current_stream = ((CommonAudioStream *)stream);
-    if (current_stream)
+int audio_stream_mute(uint32_t stream_handle, bool mute)
+{
+  if (stream_handle != 0) {
+    CommonAudioStream * current_stream = CommonAudioStream::get_stream(stream_handle);
+    if (current_stream != nullptr)
       return current_stream->mute_stream(mute);
   } else {
-    printf("Invailed ptr\n");
-    return -EIO;
+    printf("Invailed stream_handle\n");
   }
+
+  return -EIO;
 }
 
-int audio_stream_stop(intptr_t stream) {
-  if (stream) {
-    CommonAudioStream *current_stream = ((CommonAudioStream *)stream);
-    if (current_stream)
+int audio_stream_stop(uint32_t stream_handle)
+{
+  if (stream_handle != 0) {
+    CommonAudioStream * current_stream = CommonAudioStream::get_stream(stream_handle);
+    if (current_stream != nullptr)
       return current_stream->stop_stream();
   } else {
-    printf("Invailed ptr\n");
-    return -EIO;
+    printf("Invailed stream_handle\n");
   }
+
+  return -EIO;
 }
 
-int audio_stream_close(intptr_t stream) {
-  if (stream) {
-    CommonAudioStream *current_stream = ((CommonAudioStream *)stream);
+int audio_stream_close(uint32_t stream_handle)
+{
+  if (stream_handle != 0) {
+    CommonAudioStream * current_stream = CommonAudioStream::get_stream(stream_handle);
     int ret = current_stream->close_stream();
     if (!ret) {
-      if (current_stream)
+      if (current_stream != nullptr)
         delete current_stream;
       return 0;
     }
   } else {
-    printf("Invailed ptr\n");
+    printf("Invailed stream_handle\n");
   }
   return -EIO;
 }
 
-size_t audio_stream_write(intptr_t stream, size_t length, void *buf) {
-  CommonAudioStream *current_stream = ((CommonAudioStream *)stream);
-  pa_stream *pulse_stream = (pa_stream *)(current_stream->get_stream_handle());
-
-  if (!stream) {
-    printf("Invailed ptr\n");
+size_t audio_stream_write(uint32_t stream_handle, size_t length, void * buf)
+{
+  if (stream_handle == 0) {
+    printf("Invailed stream_handle\n");
     return -EIO;
   }
 
-  void *pulse_buf;
+  CommonAudioStream * current_stream = CommonAudioStream::get_stream(stream_handle);
+  pa_stream * pulse_stream = (pa_stream *)(current_stream->get_stream_handle());
+
+  void * pulse_buf;
   size_t bytes_written;
   size_t bytes_total_written = 0;
 
@@ -85,14 +99,12 @@ size_t audio_stream_write(intptr_t stream, size_t length, void *buf) {
     for (;;) {
       bytes_written = length;
       if (pa_stream_begin_write(pulse_stream, &pulse_buf, &bytes_written) < 0) {
-        printf("%s: failed to pa_stream_begin_write, length %d\n", __func__,
-               length);
+        printf("%s: failed to pa_stream_begin_write, length %d\n", __func__, length);
         return -EIO;
       }
       if (bytes_written > 0) {
         memcpy(pulse_buf, buf, bytes_written);
-        pa_stream_write(pulse_stream, pulse_buf, bytes_written, nullptr, 0,
-                        PA_SEEK_RELATIVE);
+        pa_stream_write(pulse_stream, pulse_buf, bytes_written, nullptr, 0, PA_SEEK_RELATIVE);
       }
       if (bytes_written >= length)
         break;
@@ -107,5 +119,5 @@ size_t audio_stream_write(intptr_t stream, size_t length, void *buf) {
   return bytes_total_written;
 }
 
-} // namespace audio_common_lib
-} // namespace qrb
+}  // namespace audio_common_lib
+}  // namespace qrb
