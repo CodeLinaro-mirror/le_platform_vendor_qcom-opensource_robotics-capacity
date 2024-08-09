@@ -9,7 +9,13 @@
 namespace qrb::inference_mgr
 {
 
-QnnDelegateInference::QnnDelegateInference(const std::string &model_path):model_path_(model_path)
+QnnDelegateInference::QnnDelegateInference
+(
+  const std::string &backend_option,
+  const std::string &model_path
+):
+backend_option_(backend_option),
+model_path_(model_path)
 {
 
 };
@@ -23,21 +29,35 @@ QnnDelegateInference::~QnnDelegateInference()
 
 StatusCode QnnDelegateInference::register_qnn_delegate()
 {
-  TfLiteQnnDelegateOptions options = TfLiteQnnDelegateOptionsDefault();
-  options.backend_type = kGpuBackend;
+  if(false == backend_option_.empty()) {
+    TfLiteQnnDelegateOptions options = TfLiteQnnDelegateOptionsDefault();
+    if(backend_option_ == "gpu") {
+      options.backend_type = kGpuBackend;
+    }
+    else if(backend_option_ == "htp") {
+      options.backend_type = kHtpBackend;
+    }
+    else if(backend_option_ == "dsp") {
+      options.backend_type = kDspBackend;
+    }
+    else {
+      QRB_DEBUG("ERROR: QNN Delegate type NOT support!");
+      return StatusCode::FAILURE;
+    }
 
-  this->delegate_ = TfLiteQnnDelegateCreate(&options);
-  if (this->delegate_ == nullptr) {
-    QRB_DEBUG("ERROR: Qnn Delegate create fail!");
-    return StatusCode::FAILURE;
-  }
+    this->delegate_ = TfLiteQnnDelegateCreate(&options);
+    if (this->delegate_ == nullptr) {
+      QRB_DEBUG("ERROR: Qnn Delegate create fail!");
+      return StatusCode::FAILURE;
+    }
 
-  if(TfLiteStatus::kTfLiteOk == this->interpreter_->ModifyGraphWithDelegate(this->delegate_)) {
-    QRB_DEBUG("INFO: Enable QNN delegate Successfully!");
-  }
-  else {
-    QRB_DEBUG("ERROR: Qnn Delegate register fail!");
-    return StatusCode::FAILURE;
+    if(TfLiteStatus::kTfLiteOk == this->interpreter_->ModifyGraphWithDelegate(this->delegate_)) {
+      QRB_DEBUG("INFO: Enable QNN delegate Successfully!");
+    }
+    else {
+      QRB_DEBUG("ERROR: Qnn Delegate register fail!");
+      return StatusCode::FAILURE;
+    }
   }
 
   return StatusCode::SUCCESS;
