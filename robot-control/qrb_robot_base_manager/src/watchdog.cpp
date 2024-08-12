@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
-#include <iostream>
-
 #include "qrb_robot_base_manager/watchdog.hpp"
+
+#include <iostream>
 
 #include "charger_control_msg.h"
 #include "client_control_msg.h"
@@ -17,38 +17,12 @@ namespace qrb
 {
 namespace robot_base_manager
 {
-WatchdogException::WatchdogException() : Exception(ExceptionType::watchdog)
-{
-  init_exception_messages({ { static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE),
-      "ROBOT_BASE_NOT_"
-      "ALIVE" } });
-}
-
 Watchdog::Watchdog(int timeout_interval) : running_(false), timeout_interval_(timeout_interval) {}
 
 Watchdog & Watchdog::get_instance(int timeout_interval)
 {
   static Watchdog instance(timeout_interval);
   return instance;
-}
-
-bool Watchdog::init_qrc()
-{
-  // qrc will reset robot base here
-  if (!init_qrc_management()) {
-    return false;
-  }
-  // TODO() workaround for pipe static create
-  qrc_get_pipe(CONFIG_PIPE);
-  qrc_get_pipe(MISC_PIPE);
-  qrc_get_pipe(TIME_SYNC_PIPE);
-  qrc_get_pipe(IMU_PIPE);
-  qrc_get_pipe(ODOM_PIPE);
-  qrc_get_pipe(MOTION_PIPE);
-  qrc_get_pipe(CLIENT_PIPE);
-  qrc_get_pipe(EMERG_PIPE);
-  qrc_get_pipe(CHARGER_PIPE);
-  return true;
 }
 
 void Watchdog::start_watch()
@@ -67,10 +41,12 @@ void Watchdog::start_watch()
 void Watchdog::stop_watch()
 {
   running_ = false;
+  watchdog_msg_received_ = true;
   watchdog_msg_cond_.notify_all();
   if (monitor_thread_.joinable()) {
     monitor_thread_.join();
   }
+  std::cout << "Watchdog: stop watchdog" << std::endl;
 }
 
 void Watchdog::qrc_message_handle(struct qrc_pipe_s *, void * data, std::size_t, bool)
@@ -85,7 +61,7 @@ void Watchdog::qrc_message_handle(struct qrc_pipe_s *, void * data, std::size_t,
 
 void Watchdog::monitor()
 {
-  WatchdogException exception{};
+  Error error{};
 
   while (running_) {
     std::unique_lock<std::mutex> lock(watchdog_msg_mtx_);
@@ -95,25 +71,19 @@ void Watchdog::monitor()
     } else {
       std::cerr << "Watchdog warning: No message received in the last " << timeout_interval_
                 << " seconds from robot base." << std::endl;
-      exception.set_id(static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE));
-      exception.set_message(exception.get_exception_messages(
-          static_cast<int>(WatchdogExceptionType::ROBOT_BASE_NOT_ALIVE)));
-      if (exception_cb_) {
-        exception_cb_(exception);
+      error.set_type(static_cast<int>(robot_base_error_e::ERROR_WATCHDOG));
+      error.set_message(
+          error.get_error_messages(static_cast<int>(robot_base_error_e::ERROR_WATCHDOG)));
+      if (error_cb_) {
+        error_cb_(error);
       }
     }
   }
 }
 
-bool Watchdog::deinit_qrc()
+void Watchdog::register_error_callback(std::function<void(const Error &)> cb)
 {
-  // qrc will reset robot base
-  return deinit_qrc_management();
-}
-
-void Watchdog::register_exception_callback(std::function<void(const WatchdogException &)> cb)
-{
-  exception_cb_ = std::move(cb);
+  error_cb_ = std::move(cb);
 }
 
 }  // namespace robot_base_manager

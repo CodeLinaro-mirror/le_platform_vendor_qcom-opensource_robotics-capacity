@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef ROBOT_BASE__TIME_MANAGER_HPP_
-#define ROBOT_BASE__TIME_MANAGER_HPP_
+#ifndef QRB_ROBOT_BASE_MANAGER__TIME_MANAGER_HPP_
+#define QRB_ROBOT_BASE_MANAGER__TIME_MANAGER_HPP_
 
 #include <bits/types/struct_timespec.h>
 
@@ -12,6 +12,7 @@
 #include <ostream>
 #include <thread>
 
+#include "qrb_robot_base_manager/parameter_manager.hpp"
 #include "qrc_msg_management.h"
 
 namespace qrb
@@ -40,6 +41,7 @@ public:
 
   void start_time_sync();
   void stop_time_sync();
+  void set_time_param(const TimeParameter & time_param);
 
 private:
   static void qrc_message_handle(struct qrc_pipe_s * pipe, void * data, std::size_t len, bool resp);
@@ -64,9 +66,11 @@ private:
   bool set_time_received_ = false;
   bool running_ = false;
   std::thread time_sync_thread_;
+
+  struct TimeParameter time_param_ = { 0, 300, 10 };
 };
 
 }  // namespace robot_base_manager
 }  // namespace qrb
 
-#endif  // ROBOT_BASE__TIME_MANAGER_HPP_
+#endif  // QRB_ROBOT_BASE_MANAGER__TIME_MANAGER_HPP_

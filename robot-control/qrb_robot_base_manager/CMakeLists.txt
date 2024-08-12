@@ -22,6 +22,7 @@ include_directories(
 )
 
 add_library(${PROJECT_NAME} SHARED
+  src/robot_base_manager.cpp
   src/qrc_utils.cpp
   src/watchdog.cpp
   src/parameter_manager.cpp
@@ -32,10 +33,14 @@ add_library(${PROJECT_NAME} SHARED
   src/odom_manager.cpp
   src/emergency_manager.cpp
   src/charger_manager.cpp
-  src/exception.cpp
+  src/error.cpp
 )
 
 target_link_libraries(${PROJECT_NAME} qrc)
+
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
 
 install(
   DIRECTORY include/

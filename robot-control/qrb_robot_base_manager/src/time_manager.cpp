@@ -134,7 +134,7 @@ bool TimeManager::need_time_sync()
   long long diff_ns = (long long)diff.tv_sec * NS_PER_S + diff.tv_nsec;
   std::cout << "TimeManager: check time diff_ns: " << diff_ns << std::endl;
 
-  if (llabs(diff_ns) > 10 * NS_PER_MS) {
+  if (llabs(diff_ns) > time_param_.time_sync_threshold_ms * NS_PER_MS) {
     return true;
   }
   return false;
@@ -145,9 +145,9 @@ bool TimeManager::trigger_time_sync()
   struct time_sync_msg_s msg;
   msg.type = time_sync_msg_type_e::SET_TIME;
 
-#ifdef ENABLE_TEST
-  test_transport_latency();
-#endif
+  if (time_param_.test_transport_latency_enable) {
+    test_transport_latency();
+  }
 
   qrc_require_pipe(pipe_);
 
@@ -194,12 +194,17 @@ struct timespec TimeManager::get_local_time()
   return ts;
 }
 
+void TimeManager::set_time_param(const TimeParameter & time_param)
+{
+  time_param_ = time_param;
+}
+
 void TimeManager::start_time_sync()
 {
   running_ = true;
   std::cout << "TimeManager: time test start" << std::endl;
   if (!test_transport_latency()) {
-    std::cout << "TimeManager: test latency failed" << std::endl;
+    std::cerr << "TimeManager: test latency failed" << std::endl;
     return;
   }
   std::cout << "TimeManager: time test done" << std::endl;
@@ -213,6 +218,7 @@ void TimeManager::stop_time_sync()
   if (time_sync_thread_.joinable()) {
     time_sync_thread_.join();
   }
+  std::cout << "TimeManager: stop time sync" << std::endl;
 }
 
 void TimeManager::sync_time_if_need()
@@ -221,14 +227,14 @@ void TimeManager::sync_time_if_need()
     return;
   }
   if (!trigger_time_sync()) {
-    std::cout << "TimeManager: sync time failed" << std::endl;
+    std::cerr << "TimeManager: sync time failed" << std::endl;
   }
 }
 
 void TimeManager::keep_time_sync()
 {
   while (running_) {
-    std::this_thread::sleep_for(std::chrono::minutes(5));
+    std::this_thread::sleep_for(std::chrono::seconds(time_param_.time_sync_interval_sec));
     sync_time_if_need();
   }
 }

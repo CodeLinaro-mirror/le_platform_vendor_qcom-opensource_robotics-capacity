@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef ROBOT_BASE__CLIENT_MANAGER_HPP_
-#define ROBOT_BASE__CLIENT_MANAGER_HPP_
+#ifndef QRB_ROBOT_BASE_MANAGER__CLIENT_MANAGER_HPP_
+#define QRB_ROBOT_BASE_MANAGER__CLIENT_MANAGER_HPP_
 
 #include <condition_variable>
 #include <functional>
@@ -36,7 +36,7 @@ public:
   static ClientManager & get_instance();
   static void qrc_message_handle(void * data);
 
-  void set_client(const Client & mode);
+  bool set_client(const Client & mode);
   const Client & get_client();
 
 private:
@@ -52,4 +52,4 @@ private:
 }  // namespace robot_base_manager
 }  // namespace qrb
 
-#endif  // ROBOT_BASE__CLIENT_MANAGER_HPP_
+#endif  // QRB_ROBOT_BASE_MANAGER__CLIENT_MANAGER_HPP_

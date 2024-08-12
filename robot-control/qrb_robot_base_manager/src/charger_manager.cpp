@@ -16,19 +16,6 @@ namespace qrb
 {
 namespace robot_base_manager
 {
-ChargerException::ChargerException() : Exception(ExceptionType::charger)
-{
-  init_exception_messages({ { static_cast<int>(ChargerExceptionType::VOLTAGE_ERROR),
-                                "VOLTAGE_ERROR" },
-      { static_cast<int>(ChargerExceptionType::CHARGING_CURRENT_ERROR), "CHARGING_CURRENT_ERROR" },
-      { static_cast<int>(ChargerExceptionType::PILE_STAT_ERROR), "PILE_STAT_ERROR" },
-      { static_cast<int>(ChargerExceptionType::IS_CHARGING_ERROR), "IS_CHARGING_ERROR" },
-      { static_cast<int>(ChargerExceptionType::GET_SPEED_ERROR), "GET_SPEED_ERROR" },
-      { static_cast<int>(ChargerExceptionType::SM_STATE_ERROR), "SM_STATE_ERROR" },
-      { static_cast<int>(ChargerExceptionType::DEV_NOT_READY_ERROR), "DEV_NOT_READY_ERROR" },
-      { static_cast<int>(ChargerExceptionType::ENTER_EXCEPTION), "ENTER_EXCEPTION" },
-      { static_cast<int>(ChargerExceptionType::GET_ALL_ERROR), "GET_ALL_ERROR" } });
-}
 
 ChargerManager::ChargerManager()
 {
@@ -55,7 +42,7 @@ void ChargerManager::qrc_message_handle(void * data)
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
 
   auto msg = static_cast<struct charger_ctl_msg_s *>(data);
-  ChargerException exception{};
+  Error error{};
 
   switch (msg->cmd_type) {
     case charger_ctl_cmd_e::GET_CTL_VOLTAGE:
@@ -89,11 +76,11 @@ void ChargerManager::qrc_message_handle(void * data)
       break;
 
     case charger_ctl_cmd_e::GET_CTL_EXCEPTION:
-      std::cout << "ChargerManager: got exception: " << msg->cmd_data.exception_value << std::endl;
-      exception.set_id(msg->cmd_data.exception_value);
-      exception.set_message(exception.get_exception_messages(msg->cmd_data.exception_value));
-      if (get_instance().exception_cb_) {
-        get_instance().exception_cb_(exception);
+      std::cout << "ChargerManager: got error: " << msg->cmd_data.exception_value << std::endl;
+      error.set_type(msg->cmd_data.exception_value);
+      error.set_message(error.get_error_messages(msg->cmd_data.exception_value));
+      if (get_instance().error_cb_) {
+        get_instance().error_cb_(error);
       }
       break;
     case charger_ctl_cmd_e::GET_CTL_IS_CHARGING:
@@ -222,9 +209,9 @@ bool ChargerManager::get_charger_state()
   return true;
 }
 
-void ChargerManager::register_exception_callback(std::function<void(const ChargerException &)> cb)
+void ChargerManager::register_error_callback(std::function<void(const Error &)> cb)
 {
-  exception_cb_ = std::move(cb);
+  error_cb_ = std::move(cb);
 }
 
 }  // namespace robot_base_manager

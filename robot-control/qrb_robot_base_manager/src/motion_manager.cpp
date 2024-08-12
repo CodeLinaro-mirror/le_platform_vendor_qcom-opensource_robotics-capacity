@@ -15,18 +15,6 @@ namespace qrb
 {
 namespace robot_base_manager
 {
-MotionException::MotionException() : Exception(ExceptionType::motion)
-{
-  init_exception_messages({
-      { static_cast<int>(MotionExceptionType::OVER_POWER), "MOTOR_OVERVOLTAGE" },
-      { static_cast<int>(MotionExceptionType::LACK_POWER), "MOTOR_UNDERVOLTAGE" },
-      { static_cast<int>(MotionExceptionType::OVER_LOAD), "MOTOR_OVERLOAD" },
-      { static_cast<int>(MotionExceptionType::EEPROM_ERR), "MOTOR_EEPROM_ERR" },
-      { static_cast<int>(MotionExceptionType::ENCODER_ERR), "MOTOR_ENCODER_ERR" },
-      { static_cast<int>(MotionExceptionType::OTHER_ERR), "MOTOR_OTHER_ERR" },
-  });
-}
-
 MotionManager::MotionManager()
 {
   pipe_ = qrc_get_pipe(MOTION_PIPE);
@@ -51,7 +39,7 @@ void MotionManager::qrc_message_handle(void * data)
   std::unique_lock<std::mutex> lock(get_instance().msg_mtx_);
 
   auto msg = static_cast<struct motion_control_msg_s *>(data);
-  MotionException exception{};
+  Error error{};
 
   switch (msg->msg_type) {
     case control_msg_type_e::SWITCH_MODE:
@@ -66,18 +54,20 @@ void MotionManager::qrc_message_handle(void * data)
       get_instance().set_position_ack_ = true;
       std::cout << "MotionManager: set position success" << std::endl;
       break;
+#ifdef ENABLE_TEST
     case control_msg_type_e::SET_EMERGENCY:
       get_instance().set_emergency_ack_ = true;
       get_instance().set_emergency_result_ = msg->data.emergency == 1;
       std::cout << "MotionManager: set emergency result: " << msg->data.emergency << std::endl;
       break;
+#endif
     case control_msg_type_e::MOTOR_DRIVER_STATUS:
-      std::cout << "MotionManager: motor driver exception: " << msg->data.motor_driver_status
+      std::cout << "MotionManager: motor driver error: " << msg->data.motor_driver_status
                 << std::endl;
-      exception.set_id(msg->data.motor_driver_status);
-      exception.set_message(exception.get_exception_messages(msg->data.motor_driver_status));
-      if (get_instance().exception_cb_) {
-        get_instance().exception_cb_(exception);
+      error.set_type(msg->data.motor_driver_status);
+      error.set_message(error.get_error_messages(msg->data.motor_driver_status));
+      if (get_instance().error_cb_) {
+        get_instance().error_cb_(error);
       }
       break;
     default:
@@ -147,7 +137,7 @@ void MotionManager::stop()
   }
 }
 
-// TODO(remove) only for test
+#ifdef ENABLE_TEST
 bool MotionManager::set_emergency(bool enable)
 {
   motion_control_msg_s msg{};
@@ -164,6 +154,7 @@ bool MotionManager::set_emergency(bool enable)
   }
   return set_emergency_result_;
 }
+#endif
 
 bool MotionManager::set_motion_mode(const MotionMode & mode)
 {
@@ -179,12 +170,15 @@ bool MotionManager::set_motion_mode(const MotionMode & mode)
     msg_cond_.wait(lock, [&] { return set_control_mode_ack_; });
     set_control_mode_ack_ = false;
   }
+  if (control_mode_ != mode) {
+    return false;
+  }
   return true;
 }
 
-void MotionManager::register_exception_callback(std::function<void(const MotionException &)> cb)
+void MotionManager::register_error_callback(std::function<void(const Error &)> cb)
 {
-  exception_cb_ = std::move(cb);
+  error_cb_ = std::move(cb);
 }
 
 }  // namespace robot_base_manager
