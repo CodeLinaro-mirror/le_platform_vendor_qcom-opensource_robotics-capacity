@@ -1,0 +1,124 @@
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+
+#ifndef QRB_AUDIO_MANAGER__STREAM_HPP_
+#define QRB_AUDIO_MANAGER__STREAM_HPP_
+
+#include <cstdint>
+#include <functional>
+#include <iostream>
+#include <map>
+
+#include "qrb_audio_manager/am_log.hpp"
+
+namespace qrb
+{
+namespace audio_manager
+{
+
+// Invalid domain
+#define DOMAIN_ID_INVALID 0
+
+// Audio common domain
+#define DOMAIN_ID_AUDIO_COMMON 1
+
+enum class StreamType
+{
+  RECORD = 0,
+  PLAYBACK
+};
+
+enum class StreamState
+{
+  INVALID_STATE = -1,
+  INIT,
+  OPENED,
+  STARTED,
+  STOPPED,
+  CLOSED
+};
+
+enum class StreamCommand
+{
+  OPEN = 0,
+  START,
+  STOP,
+  CLOSE,
+  MUTE
+};
+
+struct StreamConfigs
+{
+  uint32_t stream_handle{ 0 };
+  StreamType type;
+  uint8_t channels;
+  uint32_t sample_rate;
+  uint8_t sample_format;
+  std::string coding_format;
+  uint32_t bitrate;
+  StreamState state{ StreamState::INVALID_STATE };
+  std::string source;
+  std::string play_mode;
+  int8_t repeat{ 0 };
+  uint8_t volume{ 50 };
+  bool mute{ false };
+  bool pub_pcm{ false };
+};
+
+extern std::map<StreamType, std::string> audio_stream_type_name;
+
+extern std::map<StreamCommand, std::string> audio_stream_cmd_name;
+
+class Stream
+{
+public:
+  virtual bool open();
+  virtual bool start();
+  virtual bool stop();
+  virtual bool close();
+  const StreamConfigs & get_stream_configs() { return stream_configs_; };
+  uint64_t get_domain_handle(uint8_t domain_id);
+  void set_domain_handle(uint8_t domain_id, uint64_t handle);
+  static void register_callback(
+      std::function<bool(const struct StreamConfigs &, StreamCommand, uint64_t)> cb);
+
+protected:
+  uint64_t audio_comm_handle_;
+  StreamConfigs stream_configs_;
+  static std::function<bool(const struct StreamConfigs &, StreamCommand, uint64_t)>
+      audio_common_cb_;
+};
+
+class RecordStream : public Stream
+{
+public:
+  RecordStream(uint32_t stream_handle,
+      uint32_t sample_rate,
+      uint8_t channels,
+      uint8_t sample_format,
+      std::string coding_format,
+      std::string source,
+      bool pub_pcm);
+};
+
+class PlaybackStream : public Stream
+{
+private:
+  static std::map<int, std::string> builtin_sounds_;
+
+public:
+  PlaybackStream(uint32_t stream_handle,
+      std::string source,
+      std::string coding_format,
+      uint8_t volume,
+      std::string play_mode,
+      int8_t repeat);
+  static void set_buildin_sound(const std::map<int, std::string> &);
+  static const std::map<int, std::string> & get_buildin_sound();
+  bool set_mute(bool mute);
+};
+
+}  // namespace audio_manager
+}  // namespace qrb
+
+#endif  // QRB_AUDIO_MANAGER__STREAM_HPP_
