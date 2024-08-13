@@ -5,6 +5,9 @@
 #define QRB_ROBOT_BASE_MANAGER__TIME_MANAGER_HPP_
 
 #include <bits/types/struct_timespec.h>
+#include <signal.h>
+#include <time.h>
+#include <unistd.h>
 
 #include <condition_variable>
 #include <future>
@@ -52,7 +55,7 @@ private:
   bool need_time_sync();
   bool trigger_time_sync();
   void sync_time_if_need();
-  void keep_time_sync();
+  static void time_sync_handler(union sigval sv);
 
   struct qrc_pipe_s * pipe_ = nullptr;
 
@@ -64,8 +67,7 @@ private:
   bool time_loop_received_ = false;
   bool get_time_received_ = false;
   bool set_time_received_ = false;
-  bool running_ = false;
-  std::thread time_sync_thread_;
+  timer_t timer_id_;
 
   struct TimeParameter time_param_ = { 0, 300, 10 };
 };

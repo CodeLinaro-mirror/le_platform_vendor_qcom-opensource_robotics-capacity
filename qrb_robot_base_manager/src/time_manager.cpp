@@ -201,24 +201,40 @@ void TimeManager::set_time_param(const TimeParameter & time_param)
 
 void TimeManager::start_time_sync()
 {
-  running_ = true;
+  struct sigevent sev;
+  struct itimerspec its;
+
+  sev.sigev_notify = SIGEV_THREAD;
+  sev.sigev_value.sival_ptr = &timer_id_;
+  sev.sigev_notify_function = &TimeManager::time_sync_handler;
+  sev.sigev_notify_attributes = nullptr;
+  its.it_value.tv_sec = 1;
+  its.it_value.tv_nsec = 0;
+  its.it_interval.tv_sec = time_param_.time_sync_interval_sec;
+  its.it_interval.tv_nsec = 0;
+
   std::cout << "TimeManager: time test start" << std::endl;
   if (!test_transport_latency()) {
     std::cerr << "TimeManager: test latency failed" << std::endl;
     return;
   }
   std::cout << "TimeManager: time test done" << std::endl;
-  sync_time_if_need();
-  time_sync_thread_ = std::thread(&TimeManager::keep_time_sync, this);
+
+  if (timer_create(CLOCK_REALTIME, &sev, &timer_id_) == -1) {
+    std::cerr << "TimeManager: fail to create timer" << std::endl;
+    return;
+  }
+
+  if (timer_settime(timer_id_, 0, &its, nullptr) == -1) {
+    std::cerr << "TimeManager: fail to start timer" << std::endl;
+    return;
+  }
 }
 
 void TimeManager::stop_time_sync()
 {
-  running_ = false;
-  if (time_sync_thread_.joinable()) {
-    time_sync_thread_.join();
-  }
   std::cout << "TimeManager: stop time sync" << std::endl;
+  timer_delete(timer_id_);
 }
 
 void TimeManager::sync_time_if_need()
@@ -231,12 +247,9 @@ void TimeManager::sync_time_if_need()
   }
 }
 
-void TimeManager::keep_time_sync()
+void TimeManager::time_sync_handler(union sigval sv)
 {
-  while (running_) {
-    std::this_thread::sleep_for(std::chrono::seconds(time_param_.time_sync_interval_sec));
-    sync_time_if_need();
-  }
+  TimeManager::get_instance().sync_time_if_need();
 }
 
 }  // namespace robot_base_manager

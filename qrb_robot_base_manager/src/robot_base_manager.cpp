@@ -74,6 +74,7 @@ void RobotBaseManager::release_robot_base_manager()
   std::cout << "RobotBaseManager: release robot base manager" << std::endl;
   Watchdog::get_instance().stop_watch();
   deinit_qrc();
+  TimeManager::get_instance().stop_time_sync();
 }
 
 }  // namespace robot_base_manager
