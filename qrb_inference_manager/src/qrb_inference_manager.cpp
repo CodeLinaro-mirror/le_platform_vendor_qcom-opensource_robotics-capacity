@@ -45,7 +45,7 @@ QrbInferenceManager::QrbInferenceManager(
     }
   }
   else if(is_tflite_model) { // tflite model
-    qrb_inference_ = std::make_unique<QnnDelegateInference>(model_path);
+    qrb_inference_ = std::make_unique<QnnDelegateInference>(backend_option, model_path);
   }
   else {
     throw param_error;

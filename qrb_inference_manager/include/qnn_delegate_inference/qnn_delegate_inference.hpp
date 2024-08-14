@@ -16,13 +16,14 @@ namespace qrb::inference_mgr
 class QnnDelegateInference : public QrbInference
 {
 public:
-  QnnDelegateInference(const std::string &model_path);
+  QnnDelegateInference(const std::string &model_path, const std::string &backend_option);
   ~QnnDelegateInference();
   StatusCode inference_init() override;
   StatusCode inference_graph_init() override;
   StatusCode inference_execute(const std::vector<uint8_t> &input_tensor_data) override;
   const std::vector<OutputTensor> get_output_tensors() override;
 private:
+  const std::string backend_option_ = "";
   const std::string model_path_;
   std::vector<OutputTensor> output_tensor_;
   std::unique_ptr<tflite::FlatBufferModel> model_{nullptr};
