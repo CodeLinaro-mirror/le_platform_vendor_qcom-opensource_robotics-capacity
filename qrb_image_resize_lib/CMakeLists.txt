@@ -16,6 +16,7 @@ target_link_libraries(qrb_image_resize_lib
   eva
   vmmem
   dmabufheap
+  lib_mem_dmabuf
 )
 
 set_target_properties(${PROJECT_NAME} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 1)
