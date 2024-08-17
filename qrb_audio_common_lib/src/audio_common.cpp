@@ -45,7 +45,7 @@ uint32_t CommonAudioStream::add_stream(CommonAudioStream * stream)
 
 void CommonAudioStream::delete_stream(CommonAudioStream * stream)
 {
-  for (auto it = stream_list_.begin(); it != stream_list_.end(); ) {
+  for (auto it = stream_list_.begin(); it != stream_list_.end();) {
     if (it->second == stream) {
       stream_list_.erase(it->first);
       break;
@@ -59,7 +59,7 @@ uint32_t CommonAudioStream::get_common_stream_handle(CommonAudioStream * stream)
 {
   uint32_t handle = 0;
 
-  for (auto it = stream_list_.begin(); it != stream_list_.end(); ) {
+  for (auto it = stream_list_.begin(); it != stream_list_.end();) {
     if (it->second == stream) {
       handle = it->first;
       break;
@@ -101,10 +101,10 @@ void CommonAudioStream::pulse_stream_update_timing_callback(pa_stream * stream,
   }
 
   Stream_Event_Data stream_event_data = {
-    .usec = usec,
+    .usec = usec - current_stream->start_usec,
   };
 
-  current_stream->event_cb(StreamEvent::StreamTimestamp, stream_event_data, (void*)stream_handle);
+  current_stream->event_cb(StreamEvent::StreamTimestamp, stream_event_data, (void *)stream_handle);
 }
 
 void CommonAudioStream::pulse_context_time_event_callback(pa_mainloop_api * m,
@@ -207,12 +207,13 @@ void CommonAudioStream::pulse_stream_state_callback(pa_stream * stream, void * u
     case PA_STREAM_CREATING:
       break;
     case PA_STREAM_TERMINATED:
-      current_stream->event_cb(StreamEvent::StreamStoped, dummy_data, (void*)stream_handle);
+      if (current_stream->repeat_count == 0)
+        current_stream->event_cb(StreamEvent::StreamStoped, dummy_data, (void *)stream_handle);
       break;
     case PA_STREAM_READY:
       break;
     case PA_STREAM_FAILED:
-      current_stream->event_cb(StreamEvent::StreamAbort, dummy_data, (void*)stream_handle);
+      current_stream->event_cb(StreamEvent::StreamAbort, dummy_data, (void *)stream_handle);
       break;
     default:
       printf("%s:pulse stream state update failed\n", __func__);
@@ -234,10 +235,13 @@ void CommonAudioStream::stream_overflow_callback(pa_stream * stream, void * user
 
 pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
 {
+  bool first_init = false;
+
   if (CommonAudioStream::pulse_mainloop_ != nullptr && pulse_context_ != nullptr)
     return CommonAudioStream::pulse_mainloop_;
 
   if (CommonAudioStream::pulse_mainloop_ == nullptr) {
+    first_init = true;
     CommonAudioStream::pulse_mainloop_ = pa_threaded_mainloop_new();
     if (!CommonAudioStream::pulse_mainloop_) {
       printf("CommonAudioStream::pulse_mainloop_ fail\n");
@@ -274,7 +278,8 @@ pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
         pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
   }
 
-  atexit(clean_pulse_mainloop);
+  if (first_init)
+    atexit(clean_pulse_mainloop);
 
   return CommonAudioStream::pulse_mainloop_;
 }
@@ -304,10 +309,8 @@ void CommonAudioStream::check_context_ready()
   }
 }
 
-CommonAudioStream::CommonAudioStream(string filepath,
-    pa_sample_spec * sample_spec,
-    stream_type stream_type)
-  : m_file_path(filepath), m_sample_spec(sample_spec), type(stream_type)
+CommonAudioStream::CommonAudioStream(string filepath, std::shared_ptr<pa_sample_spec> sample_spec)
+  : m_file_path(filepath), m_sample_spec(sample_spec)
 {
   if (CommonAudioStream::pulse_context_ == nullptr) {
     CommonAudioStream::init_pulse_env();
@@ -327,10 +330,11 @@ CommonAudioStream::~CommonAudioStream()
     default:
       break;
   }
-  if (m_sample_spec)
-    delete m_sample_spec;
-  if (snd_file)
+
+  if (snd_file) {
     sf_close(snd_file);
+    snd_file = nullptr;
+  }
 }
 
 uint32_t CommonAudioStream::audio_stream_open(const audio_stream_info & stream_info,
@@ -338,7 +342,7 @@ uint32_t CommonAudioStream::audio_stream_open(const audio_stream_info & stream_i
 {
   uint32_t stream_handle = 0;
   CommonAudioStream * stream = nullptr;
-  pa_sample_spec * stream_sample_spec = new pa_sample_spec;
+  std::shared_ptr<pa_sample_spec> stream_sample_spec = std::make_shared<pa_sample_spec>();
 
   stream_sample_spec->rate = stream_info.rate;
   stream_sample_spec->channels = stream_info.channels;
@@ -358,18 +362,16 @@ uint32_t CommonAudioStream::audio_stream_open(const audio_stream_info & stream_i
       break;
   }
 
-  if (stream_info.file_path.empty() && (!pa_sample_spec_valid(stream_sample_spec))) {
+  if (stream_info.file_path.empty() && (!pa_sample_spec_valid(stream_sample_spec.get()))) {
     printf("Stream sample spec is invalid\n");
     return stream_handle;
   }
 
   try {
     if (stream_info.type == StreamPlayback)
-      stream =
-          new PlaybackStream(string(stream_info.file_path), stream_sample_spec, stream_info.type);
+      stream = new PlaybackStream(string(stream_info.file_path), stream_sample_spec);
     else if (stream_info.type == StreamCapture)
-      stream =
-          new CaptureStream(string(stream_info.file_path), stream_sample_spec, stream_info.type);
+      stream = new CaptureStream(string(stream_info.file_path), stream_sample_spec);
     else
       stream = nullptr;
   } catch (const std::runtime_error & e) {
@@ -404,7 +406,7 @@ uint32_t CommonAudioStream::audio_stream_open(const audio_stream_info & stream_i
 void CommonAudioStream::init_pulse_stream()
 {
   stream_handle_ = pa_stream_new(CommonAudioStream::pulse_context_,
-      std::to_string(intptr_t(this)).c_str(), m_sample_spec, nullptr);
+      std::to_string(intptr_t(this)).c_str(), m_sample_spec.get(), nullptr);
   if (stream_handle_ == nullptr) {
     printf("create stream:%s\n", pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
     throw std::runtime_error("create pulseaudio stream return nullptr");
@@ -427,11 +429,9 @@ int CommonAudioStream::pause_stream(bool pause)
   }
 
   pa_operation * op_pause = pa_stream_cork(stream_handle_, pause, nullptr, nullptr);
-
-  while (pa_operation_get_state(op_pause) == PA_OPERATION_RUNNING) {
-    usleep(5000);
+  if (op_pause) {
+    pa_operation_unref(op_pause);
   }
-  pa_operation_unref(op_pause);
 
   return 0;
 }
@@ -493,7 +493,7 @@ int CommonAudioStream::close_stream()
   printf(
       "stream state(%d), stream_handle_(%p) close_stream enter\n", stream_state_, stream_handle_);
 
-  if ((stream_handle_ != nullptr) && (stream_state_ != PA_STREAM_TERMINATED)) {
+  if ((stream_state_ != PA_STREAM_TERMINATED) && (stream_state_ != PA_STREAM_FAILED)) {
     printf("stream state(%d) error, Close fail\n", stream_state_);
     return -EPERM;
   }
