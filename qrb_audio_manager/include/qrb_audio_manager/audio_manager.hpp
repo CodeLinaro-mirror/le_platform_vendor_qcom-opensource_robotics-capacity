@@ -4,7 +4,6 @@
 #ifndef QRB_AUDIO_MANAGER__INTERFACE_HPP_
 #define QRB_AUDIO_MANAGER__INTERFACE_HPP_
 
-#include <cstddef>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -53,7 +52,7 @@ enum class AudioManagerCommand
 enum class AudioManagerPlayMode
 {
   NORMAL = 1,
-  ONESHOT
+  ONE_TOUCH
 };
 
 extern std::map<std::string, AudioManagerCommand> audio_manager_cmd_name;
@@ -63,7 +62,7 @@ extern std::map<std::string, AudioManagerPlayMode> audio_manager_play_mode;
 class AudioManager : public IAudioManager
 {
 public:
-  AudioManager() : worker([this] { this->workerThread(std::ref(queue)); }) {}
+  AudioManager() : worker([this] { this->worker_thread(std::ref(queue)); }) {}
   ~AudioManager()
   {
     queue.stop();
@@ -89,7 +88,7 @@ public:
   const std::map<std::string, std::string> & get_buildin_sounds() override;
   static void on_task_completed(int domain,
       uint32_t stream_handle,
-      uint64_t audio_comm_handle,
+      uint64_t audio_domain_handle,
       std::string cmd,
       bool result);
 
@@ -100,8 +99,8 @@ private:
   MessageQueue queue;
   std::thread worker;
   std::shared_ptr<Stream> find_stream(uint32_t stream_handle);
-  uint32_t generateKey();
-  void workerThread(MessageQueue & queue);
+  uint32_t generate_key();
+  void worker_thread(MessageQueue & queue);
   void load_buildin_sounds(const std::string & path);
 };
 

@@ -30,7 +30,7 @@ PlaybackStream::PlaybackStream(uint32_t stream_handle,
   stream_configs_.type = StreamType::PLAYBACK;
   stream_configs_.source = source;
   stream_configs_.coding_format = coding_format;
-  stream_configs_.volume = (volume == 0) ? 50 : volume;
+  stream_configs_.volume = (volume == 0) ? 80 : volume;
   stream_configs_.play_mode = play_mode;
   stream_configs_.repeat = repeat;
 

@@ -33,7 +33,7 @@ std::map<std::string, AudioManagerCommand> audio_manager_cmd_name {
 
 std::map<std::string, AudioManagerPlayMode> audio_manager_play_mode {
   { "normal", AudioManagerPlayMode::NORMAL },
-  { "oneshot", AudioManagerPlayMode::ONESHOT }
+  { "one-touch", AudioManagerPlayMode::ONE_TOUCH }
 };
 
 AudioManager * AudioManager::instance = nullptr;
@@ -53,9 +53,9 @@ uint32_t AudioManager::create_playback_stream(std::string source,
     std::string play_mode,
     int8_t repeat)
 {
-  auto stream_handle = generateKey();
+  auto stream_handle = generate_key();
   while (streams_.find(stream_handle) != streams_.end()) {
-    stream_handle = generateKey();
+    stream_handle = generate_key();
   }
 
   auto it = buildin_sounds.find(source);
@@ -85,9 +85,9 @@ uint32_t AudioManager::create_record_stream(uint32_t sample_rate,
     std::string source,
     bool pub_pcm)
 {
-  auto stream_handle = generateKey();
+  auto stream_handle = generate_key();
   while (streams_.find(stream_handle) != streams_.end()) {
-    stream_handle = generateKey();
+    stream_handle = generate_key();
   }
 
   std::shared_ptr<Stream> stream_ptr = std::make_shared<RecordStream>(
@@ -179,7 +179,7 @@ std::shared_ptr<Stream> AudioManager::find_stream(uint32_t stream_handle)
   return nullptr;
 }
 
-uint32_t AudioManager::generateKey()
+uint32_t AudioManager::generate_key()
 {
   std::random_device rd;
   std::mt19937 gen(rd());
@@ -188,7 +188,7 @@ uint32_t AudioManager::generateKey()
   return dist(gen);
 }
 
-void AudioManager::workerThread(MessageQueue & queue)
+void AudioManager::worker_thread(MessageQueue & queue)
 {
   struct as_message msg;
 
@@ -205,7 +205,7 @@ void AudioManager::workerThread(MessageQueue & queue)
     auto stream = find_stream(stream_handle);
     if (!stream) {
       AM_LOGE(LOG_TAG, "invalid stream handle 0x" << stream_handle_str);
-      return;
+      continue;
     }
 
     switch (static_cast<StreamCommand>(cmd)) {
@@ -227,25 +227,25 @@ void AudioManager::workerThread(MessageQueue & queue)
 
 void AudioManager::on_task_completed(int domain,
     uint32_t stream_handle,
-    uint64_t audio_comm_handle,
+    uint64_t audio_domain_handle,
     std::string cmd,
     bool result)
 {
   std::shared_ptr<Stream> stream = nullptr;
 
   auto stream_handle_str = (std::ostringstream() << std::hex << stream_handle).str();
-  auto audio_comm_handle_str = (std::ostringstream() << std::hex << audio_comm_handle).str();
+  auto audio_domain_handle_str = (std::ostringstream() << std::hex << audio_domain_handle).str();
 
   AM_LOGI(LOG_TAG, "domain " << domain << " command " << cmd << " result " << result
                              << " stream_handle 0x"
                              << (std::ostringstream() << std::hex << stream_handle).str()
-                             << " audio_comm_handle "
-                             << (std::ostringstream() << std::hex << audio_comm_handle).str());
+                             << " audio_domain_handle "
+                             << (std::ostringstream() << std::hex << audio_domain_handle).str());
 
   switch (domain) {
     case DOMAIN_ID_AUDIO_COMMON:
       // When sending the open command, the stream_handle is passed to the audio
-      // common as well, so that the audio common returns the audio_comm_handle
+      // common as well, so that the audio common returns the audio_domain_handle
       // corresponding to whichever audio common it is.
       if ((audio_stream_cmd_name[StreamCommand::OPEN] == cmd) && result) {
         for (const auto & kv : instance->streams_) {
@@ -259,15 +259,15 @@ void AudioManager::on_task_completed(int domain,
           AM_LOGE(LOG_TAG, "invalid stream handle 0x" << stream_handle_str);
           return;
         }
-        stream->set_domain_handle(DOMAIN_ID_AUDIO_COMMON, audio_comm_handle);
-        AM_LOGI(LOG_TAG, "set audio common handle 0x" << audio_comm_handle_str
+        stream->set_domain_handle(DOMAIN_ID_AUDIO_COMMON, audio_domain_handle);
+        AM_LOGI(LOG_TAG, "set audio common handle 0x" << audio_domain_handle_str
                                                       << " for stream handle 0x"
                                                       << stream_handle_str);
       }
 
       if (!stream) {
         for (const auto & kv : instance->streams_) {
-          if (kv.second->get_domain_handle(DOMAIN_ID_AUDIO_COMMON) == audio_comm_handle) {
+          if (kv.second->get_domain_handle(DOMAIN_ID_AUDIO_COMMON) == audio_domain_handle) {
             stream_handle = kv.first;
             stream_handle_str = (std::ostringstream() << std::hex << stream_handle).str();
             stream = kv.second;
@@ -277,8 +277,8 @@ void AudioManager::on_task_completed(int domain,
         }
       }
 
-      if (stream && (stream->get_stream_configs().play_mode == "oneshot") && result) {
-        AM_LOGI(LOG_TAG, "handle oneshot playback for stream handle 0x" << stream_handle_str);
+      if (stream && (stream->get_stream_configs().play_mode == "one-touch") && result) {
+        AM_LOGI(LOG_TAG, "handle one touch playback for stream handle 0x" << stream_handle_str);
         struct as_message msg;
         msg.stream_handle = stream_handle;
 
