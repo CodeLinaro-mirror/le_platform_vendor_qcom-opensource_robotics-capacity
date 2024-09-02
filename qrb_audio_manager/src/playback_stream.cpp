@@ -22,9 +22,10 @@ PlaybackStream::PlaybackStream(uint32_t stream_handle,
     int8_t repeat)
 {
   AM_LOGD(LOG_TAG, "stream handle 0x" << (std::ostringstream() << std::hex << stream_handle).str()
-                                      << " source " << source << " coding_format " << coding_format
-                                      << " volume " << volume << " play_mode " << play_mode
-                                      << " repeat " << repeat);
+                                      << ", source " << source << ", coding_format "
+                                      << coding_format << ", volume " << static_cast<int>(volume)
+                                      << ", play_mode " << play_mode << ", repeat "
+                                      << static_cast<int>(repeat));
 
   stream_configs_.stream_handle = stream_handle;
   stream_configs_.type = StreamType::PLAYBACK;
@@ -51,15 +52,18 @@ bool PlaybackStream::set_mute(bool mute)
 {
   bool ret = false;
   bool tmp_mute = stream_configs_.mute;
+  auto domain_cb = get_domain_cb(DOMAIN_ID_AUDIO_COMMON);
 
-  if (!audio_common_cb_) {
-    AM_LOGE(LOG_TAG, "audio_common_cb_ is nullptr.");
+  if (!domain_cb) {
+    AM_LOGE(LOG_TAG, "domain cb is nullptr");
     return ret;
   }
 
   if (stream_configs_.state == StreamState::STARTED) {
     stream_configs_.mute = mute;
-    ret = audio_common_cb_(stream_configs_, StreamCommand::MUTE, audio_comm_handle_);
+    auto domain_handle = get_domain_handle(DOMAIN_ID_AUDIO_COMMON);
+    ret = domain_cb(
+        static_cast<const void * const>(&stream_configs_), StreamCommand::MUTE, domain_handle);
   } else {
     stream_configs_.mute = tmp_mute;
     AM_LOGE(LOG_TAG, "state" << static_cast<int>(stream_configs_.state));

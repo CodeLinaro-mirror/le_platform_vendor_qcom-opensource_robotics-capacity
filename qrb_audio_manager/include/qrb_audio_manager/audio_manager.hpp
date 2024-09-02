@@ -36,6 +36,7 @@ public:
   virtual bool release_stream(uint32_t stream_handle) = 0;
   virtual bool mute_stream(uint32_t stream_handle, bool mute) = 0;
   virtual const std::map<std::string, std::string> & get_buildin_sounds() = 0;
+  virtual void clean() = 0;
 };
 
 enum class AudioManagerCommand
@@ -88,9 +89,10 @@ public:
   const std::map<std::string, std::string> & get_buildin_sounds() override;
   static void on_task_completed(int domain,
       uint32_t stream_handle,
-      uint64_t audio_domain_handle,
+      uint32_t audio_domain_handle,
       std::string cmd,
       bool result);
+  void clean() { streams_.clear(); };
 
 private:
   static AudioManager * instance;
