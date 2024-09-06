@@ -55,6 +55,7 @@ install(
   RUNTIME DESTINATION bin
   INCLUDES DESTINATION include
 )
+target_link_libraries(qrb_manipulator_controller lebai-cpp)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

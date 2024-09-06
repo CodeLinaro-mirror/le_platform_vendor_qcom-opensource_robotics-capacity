@@ -3,19 +3,20 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
+#include "qrb_manipulator_controller/lebai_implement.hpp"
+
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <eigen3/Eigen/Geometry>
 #include <exception>
 #include <iostream>
+#include <lebai/discovery.hh>
 #include <mutex>
 #include <thread>
 #include <tuple>
 
-#include <lebai/discovery.hh>
-
 #include "lebai/robot.hh"
-#include "qrb_manipulator_controller/lebai_implement.hpp"
 
 namespace qrb
 {
@@ -105,16 +106,33 @@ std::array<double, 6> ARMLebai::tcp_pose_map2array(std::map<std::string, double>
 
   return pose;
 }
-std::array<double,3> ARMLebai::quatern_to_euler(geometry_msgs::msg::Pose pose)
+Eigen::Vector3f ARMLebai::quatern_to_euler(geometry_msgs::msg::Pose pose)
 {
-  std::array<double,3> angles;
+  Eigen::Quaternion<float> q;
+
+  q.x() = (float)pose.orientation.x;
+  q.y() = (float)pose.orientation.y;
+  q.z() = (float)pose.orientation.z;
+  q.w() = (float)pose.orientation.w;
+
   /* roll,pitch,yaw */
-  return angles;
+  return q.toRotationMatrix().eulerAngles(0, 1, 2);
 }
 
 geometry_msgs::msg::Pose ARMLebai::euler_to_quatern(double roll, double pitch, double yaw)
 {
+  Eigen::Quaternion<float> q;
   geometry_msgs::msg::Pose pose;
+
+  q = Eigen::AngleAxisf((float)roll, Eigen::Vector3f::UnitX()) *
+      Eigen::AngleAxisf((float)pitch, Eigen::Vector3f::UnitY()) *
+      Eigen::AngleAxisf((float)yaw, Eigen::Vector3f::UnitZ());
+
+  /* x,y,z,w */
+  pose.orientation.x = (double)q.x();
+  pose.orientation.y = (double)q.y();
+  pose.orientation.z = (double)q.z();
+  pose.orientation.w = (double)q.w();
 
   return pose;
 }
@@ -199,7 +217,8 @@ bool ARMLebai::arm_move_tcp(const geometry_msgs::msg::Pose & pose,
 
   /* check lebai status */
   auto lebai_status = (LebaiState)lebai_sdk_->get_robot_mode();
-  if (lebai_status != LebaiState::IDLE && lebai_status != LebaiState::RUNNING) {
+  if (lebai_status != LebaiState::IDLE || lebai_status != LebaiState::RUNNING ||
+      lebai_status != LebaiState::INITLIZED) {
     std::cout << "ERROR:arm_move_tcp: lebai mode state=" << (int)lebai_status << std::endl;
     return false;
   }
@@ -211,11 +230,11 @@ bool ARMLebai::arm_move_tcp(const geometry_msgs::msg::Pose & pose,
   }
 
   /* calculate pose */
-  std::array<double,3> angle = this->quatern_to_euler(pose);
+  Eigen::Vector3f angle = this->quatern_to_euler(pose);
   std::array<double, 6> tcp_arr = { pose.position.x, pose.position.y, pose.position.z,
-    (double)angle[0], (double)angle[1], (double)angle[2] };
+    (double)angle.x(), (double)angle.y(), (double)angle.z() };
 
-  std::cerr << "arm_move_tcp move angle = :" << angle[0] << "\t" << angle[1] << "\t" << angle[2]
+  std::cerr << "arm_move_tcp move angle = :" << angle.x() << "\t" << angle.y() << "\t" << angle.z()
             << std::endl;
 
   auto tcp = this->tcp_pose_array2map(tcp_arr);
@@ -226,7 +245,7 @@ bool ARMLebai::arm_move_tcp(const geometry_msgs::msg::Pose & pose,
     std::cerr << "arm_move_tcp move failed:" << result << std::endl;
     return false;
   }
-  lebai_sdk_->wait_move();
+  // lebai_sdk_->wait_move();
   std::cout << "DEBUG: lebai move tcp done" << std::endl;
   return true;
 }
@@ -244,7 +263,8 @@ bool ARMLebai::arm_move_joint(const std::vector<double> & joint_pose,
 
   /* check arm mode */
   auto arm_mode = (LebaiState)lebai_sdk_->get_robot_mode();
-  if (arm_mode != LebaiState::IDLE && arm_mode != LebaiState::RUNNING) {
+  if (arm_mode != LebaiState::IDLE || arm_mode != LebaiState::RUNNING ||
+      arm_mode != LebaiState::INITLIZED) {
     std::cout << "ERROR:arm_move_joint: lebai mode state=" << (int)arm_mode << std::endl;
     return false;
   }
@@ -255,7 +275,7 @@ bool ARMLebai::arm_move_joint(const std::vector<double> & joint_pose,
     std::cerr << "arm_move_joint failed:" << result << std::endl;
     return false;
   }
-  lebai_sdk_->wait_move();
+  // lebai_sdk_->wait_move();
   std::cout << "DEBUG: lebai move joint done" << std::endl;
   return true;
 }
@@ -288,9 +308,9 @@ geometry_msgs::msg::Pose ARMLebai::arm_get_tcp_pose()
   pose.position.z = tcp_arr[2];
 
   // test
-  std::array<double,3> test_angle = this->quatern_to_euler(pose);
-  std::cerr << "arm_get_tcp_pose test angle = :" << test_angle[0] << "\t" << test_angle[1] << "\t"
-            << test_angle[2] << std::endl;
+  Eigen::Vector3f test_angle = this->quatern_to_euler(pose);
+  std::cerr << "arm_get_tcp_pose test angle = :" << test_angle.x() << "\t" << test_angle.y() << "\t"
+            << test_angle.z() << std::endl;
 
   return pose;
 }
@@ -307,9 +327,9 @@ bool ARMLebai::arm_target_reachable(geometry_msgs::msg::Pose pose)
   joints_pose = this->arm_get_joint_positions();
 
   /* calculate pose */
-  std::array<double,3> angle = this->quatern_to_euler(pose);
+  Eigen::Vector3f angle = this->quatern_to_euler(pose);
   std::array<double, 6> tcp_arr = { pose.position.x, pose.position.y, pose.position.z,
-    (double)angle[0], angle[1], angle[2] };
+    (double)angle.x(), (double)angle.y(), (double)angle.z() };
 
   auto tcp = this->tcp_pose_array2map(tcp_arr);
 
@@ -378,7 +398,8 @@ manipulator_interface::ManipulatorException ARMLebai::arm_get_status()
       break;
     }
     default: {
-      exception = manipulator_interface::ManipulatorException::OTHER_ERR;
+      std::cout << "DEBUG: ManipulatorException: " << arm_status << std::endl;
+      exception = manipulator_interface::ManipulatorException::NORMAL;
     }
   }
   return exception;

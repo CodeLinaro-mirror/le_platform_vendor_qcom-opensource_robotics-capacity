@@ -5,8 +5,10 @@
 
 #ifndef QRB_MANIPULATOR_LEBAI_IMPLEMENT_HPP_
 #define QRB_MANIPULATOR_LEBAI_IMPLEMENT_HPP_
+#include <eigen3/Eigen/Core>
 #include <lebai/robot.hh>
 #include <memory>
+#include <mutex>
 
 #include "qrb_manipulator_controller/manipulator_interface.hpp"
 
@@ -51,7 +53,7 @@ public:
 private:
   std::map<std::string, double> tcp_pose_array2map(std::array<double, 6> pose);
   std::array<double, 6> tcp_pose_map2array(std::map<std::string, double> tcp);
-  std::array<double, 3> quatern_to_euler(geometry_msgs::msg::Pose pose);
+  Eigen::Vector3f quatern_to_euler(geometry_msgs::msg::Pose pose);
   geometry_msgs::msg::Pose euler_to_quatern(double roll, double pitch, double yaw);
 
   std::shared_ptr<lebai::l_master::Robot> lebai_sdk_;
