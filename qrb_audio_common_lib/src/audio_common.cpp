@@ -181,9 +181,7 @@ void CommonAudioStream::pulse_context_state_callback(pa_context * context, void 
 
     case PA_CONTEXT_FAILED:
       printf("pulse context state PA_CONTEXT_FAILED\n");
-      pa_context_unref(pulse_context_);
-      pulse_context_ = nullptr;
-      init_pulse_env();
+      std::thread(clean_pulse_mainloop).detach();
       break;
     default:
       printf("pulse context state update error: %s\n", pa_strerror(pa_context_errno(context)));
@@ -286,17 +284,22 @@ pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
 
 void CommonAudioStream::clean_pulse_mainloop()
 {
-  if (pulse_context_)
+  if (pulse_context_) {
     pa_context_unref(pulse_context_);
+    pulse_context_ = nullptr;
+  }
 
   if (pulse_context_time_event_) {
     if (pulse_mainloop_api_)
       pulse_mainloop_api_->time_free(pulse_context_time_event_);
+    pulse_context_time_event_ = nullptr;
   }
 
   if (pulse_mainloop_) {
     pa_threaded_mainloop_stop(pulse_mainloop_);
     pa_threaded_mainloop_free(pulse_mainloop_);
+    pulse_mainloop_ = nullptr;
+    pulse_mainloop_api_ = nullptr;
   };
 }
 
