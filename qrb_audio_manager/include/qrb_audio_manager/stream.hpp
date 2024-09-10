@@ -17,10 +17,13 @@ namespace audio_manager
 {
 
 // Invalid domain
-#define DOMAIN_ID_INVALID 0
+#define DOMAIN_ID_INVALID -1
 
 // Audio common domain
-#define DOMAIN_ID_AUDIO_COMMON 1
+#define DOMAIN_ID_AUDIO_COMMON 0
+
+// MAX domain
+#define DOMAIN_ID_MAX 1
 
 enum class StreamType
 {
@@ -65,6 +68,14 @@ struct StreamConfigs
   bool pub_pcm{ false };
 };
 
+struct DomainConfigs
+{
+  int domain_id{ DOMAIN_ID_INVALID };
+  bool use_async{ false };
+  std::function<bool(const void * const, StreamCommand, uint32_t &)> cb{ nullptr };
+  uint32_t handle{ 0 };
+};
+
 extern std::map<StreamType, std::string> audio_stream_type_name;
 
 extern std::map<StreamCommand, std::string> audio_stream_cmd_name;
@@ -77,16 +88,19 @@ public:
   virtual bool stop();
   virtual bool close();
   const StreamConfigs & get_stream_configs() { return stream_configs_; };
-  uint64_t get_domain_handle(uint8_t domain_id);
-  void set_domain_handle(uint8_t domain_id, uint64_t handle);
-  static void register_callback(
-      std::function<bool(const struct StreamConfigs &, StreamCommand, uint64_t)> cb);
+  bool get_domain_async_mode(uint8_t domain_id);
+  uint32_t get_domain_handle(uint8_t domain_id);
+  void set_domain_handle(uint8_t domain_id, uint32_t handle);
+  static void register_callback(int domain_id,
+      std::function<bool(const void * const, StreamCommand, uint32_t &)> cb,
+      bool use_async);
 
 protected:
-  uint64_t audio_comm_handle_;
   StreamConfigs stream_configs_;
-  static std::function<bool(const struct StreamConfigs &, StreamCommand, uint64_t)>
-      audio_common_cb_;
+  uint32_t domain_handle[DOMAIN_ID_MAX]{ 0 };
+  static DomainConfigs domain_configs_[DOMAIN_ID_MAX];
+  std::function<bool(const void * const, StreamCommand, uint32_t &)> get_domain_cb(
+      uint8_t domain_id);
 };
 
 class RecordStream : public Stream
