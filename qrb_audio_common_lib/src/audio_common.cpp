@@ -216,7 +216,9 @@ void CommonAudioStream::pulse_stream_state_callback(pa_stream * stream, void * u
     default:
       printf("%s:pulse stream state update failed\n", __func__);
   }
-  pa_threaded_mainloop_signal(CommonAudioStream::pulse_mainloop_, 0);
+
+  if (CommonAudioStream::pulse_mainloop_)
+    pa_threaded_mainloop_signal(pulse_mainloop_, 0);
 }
 
 void CommonAudioStream::stream_underflow_callback(pa_stream * stream, void * userdata)
@@ -250,25 +252,20 @@ pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
   }
 
   if (pulse_mainloop_api_ == nullptr)
-    pulse_mainloop_api_ =
-        pa_threaded_mainloop_get_api(pulse_mainloop_);
+    pulse_mainloop_api_ = pa_threaded_mainloop_get_api(pulse_mainloop_);
 
   if (pulse_context_ == nullptr)
-    pulse_context_ =
-        pa_context_new(pulse_mainloop_api_, "ros_context");
+    pulse_context_ = pa_context_new(pulse_mainloop_api_, "ros_context");
 
   if (pulse_context_ == nullptr) {
     printf("pulseaudio context init fail\n");
     return nullptr;
   }
 
-  pa_context_set_state_callback(
-      pulse_context_, pulse_context_state_callback, nullptr);
+  pa_context_set_state_callback(pulse_context_, pulse_context_state_callback, nullptr);
 
-  if (pa_context_connect(pulse_context_, nullptr, PA_CONTEXT_NOFLAGS, nullptr) <
-      0) {
-    printf("connect pulseaudio server fail %s\n",
-        pa_strerror(pa_context_errno(pulse_context_)));
+  if (pa_context_connect(pulse_context_, nullptr, PA_CONTEXT_NOFLAGS, nullptr) < 0) {
+    printf("connect pulseaudio server fail %s\n", pa_strerror(pa_context_errno(pulse_context_)));
     return nullptr;
   }
 
@@ -288,15 +285,24 @@ pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
 
 void CommonAudioStream::clean_pulse_mainloop()
 {
-  if (pulse_context_) {
-    pa_context_unref(pulse_context_);
-    pulse_context_ = nullptr;
-  }
-
+  printf("%s enter\n", __func__);
   if (pulse_context_time_event_) {
     if (pulse_mainloop_api_)
       pulse_mainloop_api_->time_free(pulse_context_time_event_);
     pulse_context_time_event_ = nullptr;
+  }
+
+  if (!stream_list_.empty()) {
+    for (auto it = stream_list_.begin(); it != stream_list_.end();) {
+      CommonAudioStream * current_stream = it->second;
+      ++it;
+      delete current_stream;
+    }
+  }
+
+  if (pulse_context_) {
+    pa_context_unref(pulse_context_);
+    pulse_context_ = nullptr;
   }
 
   if (pulse_mainloop_) {
@@ -327,16 +333,23 @@ CommonAudioStream::CommonAudioStream(string filepath, std::shared_ptr<pa_sample_
 
 CommonAudioStream::~CommonAudioStream()
 {
-  printf("delete Stream handle %p", this);
+  printf("delete Stream handle %p\n", this);
   switch (stream_state_) {
     case PA_STREAM_READY:
       stop_stream();
     case PA_STREAM_TERMINATED:
+    case PA_STREAM_UNCONNECTED:
+      close_stream();
+      break;
+    case PA_STREAM_FAILED:
+      stop_stream();
       close_stream();
       break;
     default:
       break;
   }
+
+  delete_stream(this);
 
   if (snd_file) {
     sf_close(snd_file);
@@ -468,12 +481,14 @@ int CommonAudioStream::stop_stream()
     return 0;
   }
 
-  if (stream_state_ != PA_STREAM_READY) {
+  if (stream_state_ != PA_STREAM_READY || stream_state_ == PA_STREAM_FAILED) {
     printf("stream state(%d) error, Stop fail\n", stream_state_);
     return -EPERM;
   }
 
   CommonAudioStream::deregister_stream_timestamp_event(this);
+
+  repeat_count = 0;
 
   if (pa_stream_disconnect(stream_handle_) < 0) {  // after disconnect state will be
                                                    // PA_STREAM_TERMINATED(4)
@@ -485,6 +500,7 @@ int CommonAudioStream::stop_stream()
     pa_threaded_mainloop_wait(CommonAudioStream::pulse_mainloop_);
   }
   pa_threaded_mainloop_unlock(CommonAudioStream::pulse_mainloop_);
+
   printf("stop_stream complete, stream_state_ = %d\n", stream_state_);
   return 0;
 }
@@ -500,16 +516,21 @@ int CommonAudioStream::close_stream()
   printf(
       "stream state(%d), stream_handle_(%p) close_stream enter\n", stream_state_, stream_handle_);
 
-  if ((stream_state_ != PA_STREAM_TERMINATED) && (stream_state_ != PA_STREAM_FAILED)) {
+  if ((stream_state_ == PA_STREAM_CREATING) || (stream_state_ == PA_STREAM_READY)) {
     printf("stream state(%d) error, Close fail\n", stream_state_);
     return -EPERM;
   }
   if (stream_handle_) {
+    printf("ready to clean callback\n");
+    pa_stream_set_state_callback(stream_handle_, nullptr, nullptr);
+    pa_stream_set_underflow_callback(stream_handle_, nullptr, nullptr);
+    pa_stream_set_overflow_callback(stream_handle_, nullptr, nullptr);
+    pa_stream_set_write_callback(stream_handle_, nullptr, nullptr);
+    pa_stream_set_read_callback(stream_handle_, nullptr, nullptr);
+
     pa_stream_unref(stream_handle_);
     stream_handle_ = nullptr;
   }
-
-  delete_stream(this);
 
   if (stream_handle_ == nullptr)
     return 0;
