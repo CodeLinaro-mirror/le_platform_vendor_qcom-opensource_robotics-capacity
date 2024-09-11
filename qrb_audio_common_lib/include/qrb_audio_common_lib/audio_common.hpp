@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <thread>
@@ -49,7 +50,7 @@ union Stream_Event_Data
     intptr_t data_ptr;
     size_t data_size;
   } data;
-  float usec;
+  uint64_t usec;
 };
 
 struct audio_stream_info
@@ -89,7 +90,7 @@ protected:
   static pa_time_event * pulse_context_time_event_;
   static std::set<CommonAudioStream *> timestamp_streams_;
 
-  CommonAudioStream(string filepath, pa_sample_spec * sample_spec, stream_type stream_type);
+  CommonAudioStream(string filepath, shared_ptr<pa_sample_spec> sample_spec);
   void init_pulse_stream();
   static void pulse_stream_update_timing_callback(pa_stream * stream, int success, void * userdata);
   static void pulse_context_time_event_callback(pa_mainloop_api * m,
@@ -106,11 +107,11 @@ protected:
   static uint32_t get_common_stream_handle(CommonAudioStream * stream);
 
 public:
-  stream_type type = StreamInvalid;
   stream_event_callback_func event_cb;
-  pa_sample_spec * m_sample_spec = nullptr;
+  std::shared_ptr<pa_sample_spec> m_sample_spec;
   float mvolume = 50;
   int32_t repeat_count = 0;
+  pa_usec_t start_usec = 0;
 
   string m_file_path;
   SNDFILE * snd_file = nullptr;
@@ -137,7 +138,7 @@ public:
 class PlaybackStream : public CommonAudioStream
 {
 public:
-  PlaybackStream(string filepath, pa_sample_spec * sample_spec, stream_type stream_type);
+  PlaybackStream(string filepath, std::shared_ptr<pa_sample_spec> sample_spec);
   virtual int sndfile_open();
   int start_stream();
   static void stream_data_callback(pa_stream * stream, size_t length, void * userdata);
@@ -147,7 +148,7 @@ public:
 class CaptureStream : public CommonAudioStream
 {
 public:
-  CaptureStream(string filepath, pa_sample_spec * sample_spec, stream_type stream_type);
+  CaptureStream(string filepath, std::shared_ptr<pa_sample_spec> sample_spec);
   virtual int sndfile_open();
   int start_stream();
   static void stream_data_callback(pa_stream * stream, size_t length, void * userdata);

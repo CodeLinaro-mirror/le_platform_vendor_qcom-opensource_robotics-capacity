@@ -26,8 +26,8 @@ static const std::multimap<pa_sample_format_t, int> format_map{
   { PA_SAMPLE_FLOAT32NE, SF_FORMAT_FLOAT },
 };
 
-CaptureStream::CaptureStream(string filepath, pa_sample_spec * sample_spec, stream_type stream_type)
-  : CommonAudioStream(filepath, sample_spec, stream_type)
+CaptureStream::CaptureStream(string filepath, std::shared_ptr<pa_sample_spec> sample_spec)
+  : CommonAudioStream(filepath, sample_spec)
 {
   if (!m_file_path.empty()) {
     if (sndfile_open())
@@ -35,6 +35,8 @@ CaptureStream::CaptureStream(string filepath, pa_sample_spec * sample_spec, stre
   } else {
     printf("no file path passed, PCM data mode\n");
   }
+
+  repeat_count = 0;
 
   init_pulse_stream();
 
@@ -159,7 +161,7 @@ void CaptureStream::stream_data_callback(pa_stream * stream, size_t length, void
 
       s_event_data.data.data_ptr = (intptr_t)data;
       s_event_data.data.data_size = length;
-      current_stream->event_cb(StreamEvent::StreamData, s_event_data, (void*)stream_handle);
+      current_stream->event_cb(StreamEvent::StreamData, s_event_data, (void *)stream_handle);
       bytes = length;
     }
 

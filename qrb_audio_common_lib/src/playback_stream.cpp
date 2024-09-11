@@ -11,6 +11,8 @@
 #include "qrb_audio_common_lib/audio_common.hpp"
 #include "stdio.h"
 
+#define PLAYBACK_BUFFER_DURATION_MS 300
+
 namespace qrb
 {
 namespace audio_common_lib
@@ -30,17 +32,34 @@ const std::multimap<pa_sample_format_t, int> format_map{
 
 static void stream_drain_complete(pa_stream * stream, int success, void * userdata)
 {
-  CommonAudioStream * current_stream = static_cast<CommonAudioStream *>(userdata);
+  PlaybackStream * current_stream = static_cast<PlaybackStream *>(userdata);
 
-  printf("drain complete\n");
+  printf("drain complete2\n");
 
-  current_stream->internal_stopstream();
+  if ((current_stream->repeat_count == -1) || (current_stream->repeat_count > 0)) {
+    std::thread t([current_stream, stream] {
+      if ((current_stream->repeat_count == -1) || (current_stream->repeat_count > 0)) {
+        printf("Repeat Count trigger = %d\n", current_stream->repeat_count);
+        sf_seek(current_stream->snd_file, 0, SEEK_SET);
+        if (current_stream->repeat_count > 0)
+          current_stream->repeat_count--;
+        pa_usec_t usec;
+        pa_stream_get_time(stream, &current_stream->start_usec);
+        printf("update start_usec to %f\n", current_stream->start_usec);
+        pa_stream_set_write_callback(stream, PlaybackStream::stream_data_callback, current_stream);
+        PlaybackStream::stream_data_callback(stream, 1024, current_stream);
+        pa_stream_trigger(stream, NULL, NULL);
+      }
+    });
+    t.detach();
+  } else {
+    printf("EOF\n");
+    current_stream->internal_stopstream();
+  }
 }
 
-PlaybackStream::PlaybackStream(string filepath,
-    pa_sample_spec * sample_spec,
-    stream_type stream_type)
-  : CommonAudioStream(filepath, sample_spec, stream_type)
+PlaybackStream::PlaybackStream(string filepath, std::shared_ptr<pa_sample_spec> sample_spec)
+  : CommonAudioStream(filepath, sample_spec)
 {
   if (!filepath.empty()) {
     if (sndfile_open()) {
@@ -64,17 +83,19 @@ int PlaybackStream::start_stream()
   pa_cvolume volume;
 
   printf("PlaybackStream::start_stream enter\n");
-  if (get_stream_handle() == nullptr || get_stream_state() != PA_STREAM_UNCONNECTED) {
+  if (get_stream_handle() == nullptr || get_stream_state() == PA_STREAM_READY) {
     printf(
-        "stream handle(%p) state(%d) error, start fail", get_stream_handle(), get_stream_state());
+        "stream handle(%p) state(%d) error, start fail\n", get_stream_handle(), get_stream_state());
     return -EPERM;
   }
 
   buffer_attr.maxlength = (uint32_t)-1;
-  buffer_attr.prebuf = (uint32_t)-1;
-
-  buffer_attr.fragsize = buffer_attr.tlength = (uint32_t)-1;
-  buffer_attr.minreq = (uint32_t)-1;
+  buffer_attr.tlength = (uint32_t)-1;
+  buffer_attr.prebuf =
+      pa_usec_to_bytes(PLAYBACK_BUFFER_DURATION_MS * PA_USEC_PER_MSEC, m_sample_spec.get());
+  buffer_attr.minreq =
+      pa_usec_to_bytes(PLAYBACK_BUFFER_DURATION_MS * PA_USEC_PER_MSEC, m_sample_spec.get());
+  buffer_attr.fragsize = (uint32_t)-1;
 
   pa_cvolume_set(&volume, m_sample_spec->channels, PA_VOLUME_NORM * mvolume / STREAM_VOL_MAX);
 
@@ -104,7 +125,7 @@ int PlaybackStream::sndfile_open()
 
   snd_file = sf_open_fd(fd, SFM_READ, &snd_file_info, 0);
   if (snd_file == nullptr) {
-    printf("snd file open failed");
+    printf("snd file open failed\n");
     return -SF_ERR_MALFORMED_FILE;
   }
 
@@ -177,22 +198,14 @@ void PlaybackStream::stream_data_callback(pa_stream * stream, size_t length, voi
         pa_stream_cancel_write(stream);
 
     if (bytes_read < bytes_written) {
-      if ((current_stream->repeat_count == -1) || (current_stream->repeat_count > 0)) {
-        printf("Repeat Count =%d\n", current_stream->repeat_count);
-        sf_seek(current_stream->snd_file, 0, SEEK_SET);
-        if (current_stream->repeat_count > 0)
-          current_stream->repeat_count--;
-      } else {
-        printf("EOF\n");
-        pa_operation * o;
-        pa_stream_set_write_callback(stream, nullptr, nullptr);
-        if (!(o = pa_stream_drain(stream, stream_drain_complete, current_stream))) {
-          printf("pa_stream_drain failed(%s)\n",
-              pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
-        }
-        pa_operation_unref(o);
-        break;
+      pa_operation * o;
+      pa_stream_set_write_callback(stream, nullptr, nullptr);
+      if (!(o = pa_stream_drain(stream, stream_drain_complete, current_stream))) {
+        printf("pa_stream_drain failed(%s)\n",
+            pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
       }
+      pa_operation_unref(o);
+      break;
     }
 
     /*complete one write*/
