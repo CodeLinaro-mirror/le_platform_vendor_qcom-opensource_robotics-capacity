@@ -233,53 +233,57 @@ void CommonAudioStream::stream_overflow_callback(pa_stream * stream, void * user
 
 pa_threaded_mainloop * CommonAudioStream::init_pulse_env()
 {
-  bool first_init = false;
+  static bool first_init = false;
+  bool need_start_mainloop = false;
 
-  if (CommonAudioStream::pulse_mainloop_ != nullptr && pulse_context_ != nullptr)
-    return CommonAudioStream::pulse_mainloop_;
+  if (pulse_mainloop_ != nullptr && pulse_context_ != nullptr)
+    return pulse_mainloop_;
 
-  if (CommonAudioStream::pulse_mainloop_ == nullptr) {
+  if (pulse_mainloop_ == nullptr) {
     first_init = true;
-    CommonAudioStream::pulse_mainloop_ = pa_threaded_mainloop_new();
-    if (!CommonAudioStream::pulse_mainloop_) {
+    need_start_mainloop = true;
+    pulse_mainloop_ = pa_threaded_mainloop_new();
+    if (!pulse_mainloop_) {
       printf("CommonAudioStream::pulse_mainloop_ fail\n");
-      return nullptr;
-    }
-
-    if (pa_threaded_mainloop_start(CommonAudioStream::pulse_mainloop_) < 0) {
-      printf("pa_threaded_mainloop_start() failed.\n");
-      pa_threaded_mainloop_free(pulse_mainloop_);
-      CommonAudioStream::pulse_mainloop_ = nullptr;
       return nullptr;
     }
   }
 
-  if (CommonAudioStream::pulse_mainloop_api_ == nullptr)
-    CommonAudioStream::pulse_mainloop_api_ =
-        pa_threaded_mainloop_get_api(CommonAudioStream::pulse_mainloop_);
+  if (pulse_mainloop_api_ == nullptr)
+    pulse_mainloop_api_ =
+        pa_threaded_mainloop_get_api(pulse_mainloop_);
 
-  if (CommonAudioStream::pulse_context_ == nullptr)
-    CommonAudioStream::pulse_context_ =
-        pa_context_new(CommonAudioStream::pulse_mainloop_api_, "ros_context");
+  if (pulse_context_ == nullptr)
+    pulse_context_ =
+        pa_context_new(pulse_mainloop_api_, "ros_context");
 
-  if (CommonAudioStream::pulse_context_ == nullptr) {
+  if (pulse_context_ == nullptr) {
     printf("pulseaudio context init fail\n");
     return nullptr;
   }
 
   pa_context_set_state_callback(
-      CommonAudioStream::pulse_context_, CommonAudioStream::pulse_context_state_callback, nullptr);
+      pulse_context_, pulse_context_state_callback, nullptr);
 
-  if (pa_context_connect(CommonAudioStream::pulse_context_, nullptr, PA_CONTEXT_NOFLAGS, nullptr) <
+  if (pa_context_connect(pulse_context_, nullptr, PA_CONTEXT_NOFLAGS, nullptr) <
       0) {
     printf("connect pulseaudio server fail %s\n",
-        pa_strerror(pa_context_errno(CommonAudioStream::pulse_context_)));
+        pa_strerror(pa_context_errno(pulse_context_)));
+    return nullptr;
   }
+
+  if (need_start_mainloop)
+    if (pa_threaded_mainloop_start(pulse_mainloop_) < 0) {
+      printf("pa_threaded_mainloop_start() failed.\n");
+      pa_threaded_mainloop_free(pulse_mainloop_);
+      pulse_mainloop_ = nullptr;
+      return nullptr;
+    }
 
   if (first_init)
     atexit(clean_pulse_mainloop);
 
-  return CommonAudioStream::pulse_mainloop_;
+  return pulse_mainloop_;
 }
 
 void CommonAudioStream::clean_pulse_mainloop()
