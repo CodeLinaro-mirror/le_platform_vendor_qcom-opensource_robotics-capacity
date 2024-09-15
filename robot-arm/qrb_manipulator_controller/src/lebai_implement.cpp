@@ -217,8 +217,8 @@ bool ARMLebai::arm_move_tcp(const geometry_msgs::msg::Pose & pose,
 
   /* check lebai status */
   auto lebai_status = (LebaiState)lebai_sdk_->get_robot_mode();
-  if (lebai_status != LebaiState::IDLE || lebai_status != LebaiState::RUNNING ||
-      lebai_status != LebaiState::INITLIZED) {
+  if (!(lebai_status == LebaiState::IDLE || lebai_status == LebaiState::RUNNING ||
+      lebai_status == LebaiState::INITLIZED)) {
     std::cout << "ERROR:arm_move_tcp: lebai mode state=" << (int)lebai_status << std::endl;
     return false;
   }
@@ -263,8 +263,8 @@ bool ARMLebai::arm_move_joint(const std::vector<double> & joint_pose,
 
   /* check arm mode */
   auto arm_mode = (LebaiState)lebai_sdk_->get_robot_mode();
-  if (arm_mode != LebaiState::IDLE || arm_mode != LebaiState::RUNNING ||
-      arm_mode != LebaiState::INITLIZED) {
+  if (!(arm_mode == LebaiState::IDLE || arm_mode == LebaiState::RUNNING ||
+      arm_mode == LebaiState::INITLIZED)) {
     std::cout << "ERROR:arm_move_joint: lebai mode state=" << (int)arm_mode << std::endl;
     return false;
   }
@@ -398,7 +398,7 @@ manipulator_interface::ManipulatorException ARMLebai::arm_get_status()
       break;
     }
     default: {
-      std::cout << "DEBUG: ManipulatorException: " << arm_status << std::endl;
+      std::cout << "Warning: ManipulatorException: " << (int)arm_status << std::endl;
       exception = manipulator_interface::ManipulatorException::NORMAL;
     }
   }
