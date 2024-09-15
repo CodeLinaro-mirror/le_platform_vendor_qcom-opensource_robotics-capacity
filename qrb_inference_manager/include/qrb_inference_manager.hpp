@@ -13,10 +13,6 @@ class QrbInferenceManager
 {
 public:
   QrbInferenceManager(const std::string& model_path, const std::string& backend_option = "",
-                      bool inference_from_file = false)
-  {
-  }
-  QrbInferenceManager(const std::string& model_path, const std::string& backend_option = "",
                       const std::string& qnn_syslib_path = "");
   ~QrbInferenceManager() = default;
   bool inference_execute(const std::vector<uint8_t>& input_tensor_data);
