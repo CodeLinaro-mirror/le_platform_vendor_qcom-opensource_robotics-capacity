@@ -20,13 +20,22 @@ set(SOURCES
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 set_target_properties(${PROJECT_NAME} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 1)
-target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
 
 install(DIRECTORY include/${PROJECT_NAME}
   DESTINATION include
 )
 
 install(TARGETS ${PROJECT_NAME}
+  EXPORT ${PROJECT_NAME}Config
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
+)
+
+install(EXPORT ${PROJECT_NAME}Config
+  DESTINATION share/${PROJECT_NAME}/cmake
 )
