@@ -193,7 +193,7 @@ uint32_t Stream::get_domain_handle(uint8_t domain_id)
     return 0;
   }
 
-  return domain_handle[domain_id];
+  return domain_handle_[domain_id];
 }
 
 void Stream::set_domain_handle(uint8_t domain_id, uint32_t handle)
@@ -208,7 +208,7 @@ void Stream::set_domain_handle(uint8_t domain_id, uint32_t handle)
     return;
   }
 
-  domain_handle[domain_id] = handle;
+  domain_handle_[domain_id] = handle;
 }
 
 }  // namespace audio_manager

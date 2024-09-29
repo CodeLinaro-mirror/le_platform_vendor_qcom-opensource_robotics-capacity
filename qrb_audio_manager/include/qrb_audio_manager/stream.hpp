@@ -97,10 +97,12 @@ public:
 
 protected:
   StreamConfigs stream_configs_;
-  uint32_t domain_handle[DOMAIN_ID_MAX]{ 0 };
-  static DomainConfigs domain_configs_[DOMAIN_ID_MAX];
   std::function<bool(const void * const, StreamCommand, uint32_t &)> get_domain_cb(
       uint8_t domain_id);
+
+private:
+  uint32_t domain_handle_[DOMAIN_ID_MAX]{ 0 };
+  static DomainConfigs domain_configs_[DOMAIN_ID_MAX];
 };
 
 class RecordStream : public Stream
@@ -117,9 +119,6 @@ public:
 
 class PlaybackStream : public Stream
 {
-private:
-  static std::map<int, std::string> builtin_sounds_;
-
 public:
   PlaybackStream(uint32_t stream_handle,
       std::string source,
@@ -127,8 +126,6 @@ public:
       uint8_t volume,
       std::string play_mode,
       int8_t repeat);
-  static void set_buildin_sound(const std::map<int, std::string> &);
-  static const std::map<int, std::string> & get_buildin_sound();
   bool set_mute(bool mute);
 };
 

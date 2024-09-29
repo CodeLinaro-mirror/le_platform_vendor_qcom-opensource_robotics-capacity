@@ -12,8 +12,6 @@ namespace qrb
 namespace audio_manager
 {
 
-std::map<int, std::string> PlaybackStream::builtin_sounds_{};
-
 PlaybackStream::PlaybackStream(uint32_t stream_handle,
     std::string source,
     std::string coding_format,
@@ -36,16 +34,6 @@ PlaybackStream::PlaybackStream(uint32_t stream_handle,
   stream_configs_.repeat = repeat;
 
   stream_configs_.state = StreamState::INIT;
-}
-
-void PlaybackStream::set_buildin_sound(const std::map<int, std::string> & souce_map)
-{
-  builtin_sounds_.insert(souce_map.begin(), souce_map.end());
-}
-
-const std::map<int, std::string> & PlaybackStream::get_buildin_sound()
-{
-  return builtin_sounds_;
 }
 
 bool PlaybackStream::set_mute(bool mute)

@@ -36,16 +36,16 @@ std::map<std::string, AudioManagerPlayMode> audio_manager_play_mode {
   { "one-touch", AudioManagerPlayMode::ONE_TOUCH }
 };
 
-AudioManager * AudioManager::instance = nullptr;
+AudioManager * AudioManager::instance_ = nullptr;
 
 AudioManager * AudioManager::getInstance()
 {
-  if (instance == nullptr) {
-    instance = new AudioManager();
-    instance->load_buildin_sounds(BUILDIN_SOUNDS_PATH);
+  if (instance_ == nullptr) {
+    instance_ = new AudioManager();
+    instance_->load_buildin_sounds(BUILDIN_SOUNDS_PATH);
   }
 
-  return instance;
+  return instance_;
 }
 
 uint32_t AudioManager::create_playback_stream(std::string source,
@@ -59,8 +59,8 @@ uint32_t AudioManager::create_playback_stream(std::string source,
     stream_handle = generate_key();
   }
 
-  auto it = buildin_sounds.find(source);
-  if (it != buildin_sounds.end())
+  auto it = buildin_sounds_.find(source);
+  if (it != buildin_sounds_.end())
     source = it->second;
 
   std::shared_ptr<Stream> stream_ptr = std::make_shared<PlaybackStream>(
@@ -274,7 +274,7 @@ void AudioManager::on_task_completed(int domain,
   switch (domain) {
     case DOMAIN_ID_AUDIO_COMMON:
       if (audio_stream_cmd_name[StreamCommand::OPEN] == cmd) {
-        for (const auto & kv : instance->streams_) {
+        for (const auto & kv : instance_->streams_) {
           if (kv.first == stream_handle) {
             stream = kv.second;
             break;
@@ -294,7 +294,7 @@ void AudioManager::on_task_completed(int domain,
       }
 
       if (!stream) {
-        for (const auto & kv : instance->streams_) {
+        for (const auto & kv : instance_->streams_) {
           if (kv.second->get_domain_handle(DOMAIN_ID_AUDIO_COMMON) == audio_domain_handle) {
             stream_handle = kv.first;
             stream_handle_str = (std::ostringstream() << std::hex << stream_handle).str();
@@ -306,7 +306,7 @@ void AudioManager::on_task_completed(int domain,
       }
 
       if (!result) {
-        instance->streams_.erase(stream_handle);
+        instance_->streams_.erase(stream_handle);
         AM_LOGE(LOG_TAG, "erase stream, handle 0x" << stream_handle_str);
         return;
       }
@@ -328,7 +328,7 @@ void AudioManager::on_task_completed(int domain,
                              << stream_handle_str << " next command is "
                              << audio_stream_cmd_name[msg.command]);
 
-        instance->queue.push(msg);
+        instance_->queue_.push(msg);
       }
       break;
     default:
@@ -339,7 +339,7 @@ void AudioManager::on_task_completed(int domain,
 
 const std::map<std::string, std::string> & AudioManager::get_buildin_sounds()
 {
-  return buildin_sounds;
+  return buildin_sounds_;
 }
 
 void AudioManager::load_buildin_sounds(const std::string & path)
@@ -363,7 +363,7 @@ void AudioManager::load_buildin_sounds(const std::string & path)
     }
 
     std::string filepath = path + "/" + dp->d_name;
-    buildin_sounds[filename] = filepath;
+    buildin_sounds_[filename] = filepath;
   }
 
   closedir(dirp);
