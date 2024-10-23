@@ -10,6 +10,7 @@
 
 #include "qrb_audio_manager/message_queue.hpp"
 #include "qrb_audio_manager/stream.hpp"
+#include "qrb_audio_manager/voice_activation_stream.hpp"
 
 namespace qrb
 {
@@ -31,6 +32,7 @@ public:
       std::string coding_format,
       std::string source,
       bool pub_pcm) = 0;
+  virtual uint32_t create_voice_activation_stream(VaInfoStruct * va_info) = 0;
   virtual bool start_stream(uint32_t stream_handle) = 0;
   virtual bool stop_stream(uint32_t stream_handle) = 0;
   virtual bool release_stream(uint32_t stream_handle) = 0;
@@ -82,6 +84,7 @@ public:
       std::string coding_format,
       std::string source,
       bool pub_pcm) override;
+  uint32_t create_voice_activation_stream(VaInfoStruct * va_info) override;
   bool start_stream(uint32_t stream_handle) override;
   bool stop_stream(uint32_t stream_handle) override;
   bool release_stream(uint32_t stream_handle) override;
