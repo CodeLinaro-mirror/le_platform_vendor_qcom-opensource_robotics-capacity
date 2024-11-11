@@ -16,6 +16,14 @@ namespace audio_manager
 #define AM_ERROR (0x1)
 #define AM_INFO (0x2)
 #define AM_DEBUG (0x4)
+#define AM_VERBOSE (0x8)
+
+#define AM_LOGV(tag, message)                                                                      \
+  if (am_log_lvl & AM_VERBOSE) {                                                                   \
+    std::ostringstream oss;                                                                        \
+    oss << tag << ": " << __func__ << ": " << __LINE__ << ": " << message;                         \
+    std::cout << oss.str() << std::endl;                                                           \
+  }
 
 #define AM_LOGD(tag, message)                                                                      \
   if (am_log_lvl & AM_DEBUG) {                                                                     \

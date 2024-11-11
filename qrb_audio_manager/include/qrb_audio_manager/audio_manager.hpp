@@ -36,6 +36,7 @@ public:
   virtual bool release_stream(uint32_t stream_handle) = 0;
   virtual bool mute_stream(uint32_t stream_handle, bool mute) = 0;
   virtual const std::map<std::string, std::string> & get_buildin_sounds() = 0;
+  virtual void clean() = 0;
 };
 
 enum class AudioManagerCommand
@@ -62,12 +63,12 @@ extern std::map<std::string, AudioManagerPlayMode> audio_manager_play_mode;
 class AudioManager : public IAudioManager
 {
 public:
-  AudioManager() : worker([this] { this->worker_thread(std::ref(queue)); }) {}
+  AudioManager() : worker_([this] { this->worker_thread(std::ref(queue_)); }) {}
   ~AudioManager()
   {
-    queue.stop();
-    if (worker.joinable())
-      worker.join();
+    queue_.stop();
+    if (worker_.joinable())
+      worker_.join();
   }
   static AudioManager * getInstance();
   uint32_t create_playback_stream(std::string source,
@@ -88,16 +89,17 @@ public:
   const std::map<std::string, std::string> & get_buildin_sounds() override;
   static void on_task_completed(int domain,
       uint32_t stream_handle,
-      uint64_t audio_domain_handle,
+      uint32_t audio_domain_handle,
       std::string cmd,
       bool result);
+  void clean() { streams_.clear(); };
 
 private:
-  static AudioManager * instance;
+  static AudioManager * instance_;
   std::unordered_map<uint32_t, std::shared_ptr<Stream>> streams_{};
-  std::map<std::string, std::string> buildin_sounds{};
-  MessageQueue queue;
-  std::thread worker;
+  std::map<std::string, std::string> buildin_sounds_{};
+  MessageQueue queue_;
+  std::thread worker_;
   std::shared_ptr<Stream> find_stream(uint32_t stream_handle);
   uint32_t generate_key();
   void worker_thread(MessageQueue & queue);

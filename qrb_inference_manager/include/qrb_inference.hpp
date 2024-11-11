@@ -48,9 +48,6 @@ struct OutputTensor
   std::vector<uint8_t> output_tensor_data;
   std::string output_tensor_name;
   std::vector<uint32_t> output_tensor_shape;
-  std::vector<uint8_t> output_tensor_data_;
-  std::string output_tensor_name_;
-  std::vector<uint32_t> output_tensor_shape_;
 };
 
 class QrbInference
