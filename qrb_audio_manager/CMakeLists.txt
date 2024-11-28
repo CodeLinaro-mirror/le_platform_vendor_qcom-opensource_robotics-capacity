@@ -15,6 +15,7 @@ set(SOURCES
   src/stream.cpp
   src/playback_stream.cpp
   src/record_stream.cpp
+  src/voice_activation_stream.cpp
 )
 
 add_library(${PROJECT_NAME} SHARED ${SOURCES})

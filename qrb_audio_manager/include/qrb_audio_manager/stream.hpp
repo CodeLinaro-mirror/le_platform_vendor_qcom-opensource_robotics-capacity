@@ -22,8 +22,11 @@ namespace audio_manager
 // Audio common domain
 #define DOMAIN_ID_AUDIO_COMMON 0
 
+// Voice Activation domain
+#define DOMAIN_ID_VOICE_ACTIVATION 1
+
 // MAX domain
-#define DOMAIN_ID_MAX 1
+#define DOMAIN_ID_MAX 2
 
 enum class StreamType
 {
