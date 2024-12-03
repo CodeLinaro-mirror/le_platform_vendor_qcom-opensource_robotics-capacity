@@ -19,8 +19,10 @@ namespace qrb::video_v4l2
 {
 const std::unordered_map<uint32_t, uint32_t> V4l2Codec::avcProfileMapping = {
   { Profile::AVC_BASELINE, V4L2_MPEG_VIDEO_H264_PROFILE_BASELINE },
+  { Profile::AVC_CONSTRAINED_BASELINE, V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_BASELINE },
   { Profile::AVC_MAIN, V4L2_MPEG_VIDEO_H264_PROFILE_MAIN },
   { Profile::AVC_HIGH, V4L2_MPEG_VIDEO_H264_PROFILE_HIGH },
+  { Profile::AVC_CONSTRAINED_HIGH, V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_HIGH },
 };
 
 const std::unordered_map<uint32_t, uint32_t> V4l2Codec::hevcProfileMapping = {
@@ -598,14 +600,24 @@ V4l2Codec::V4l2Bitrate::V4l2Bitrate(const std::shared_ptr<V4l2Codec> & instance,
         }
       }
     });
+
+    v4l2_queryctrl ctrl_enable = {};
+    ctrl_enable.id = V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE;
+    driver->queryControl(&ctrl_enable);
+    enable = ctrl_enable.default_value;
   }
 }
 
 V4l2Codec::V4l2Bitrate & V4l2Codec::V4l2Bitrate::operator=(Bitrate & b)
 {
-  if (std::find(supportedMode.begin(), supportedMode.end(), b.mode) != supportedMode.end()) {
+  if (b.enable &&
+      std::find(supportedMode.begin(), supportedMode.end(), b.mode) != supportedMode.end()) {
     value = b.value;
     mode = b.mode;
+    enable = b.enable;
+    dirty = true;
+  } else if (b.enable != enable) {
+    enable = b.enable;
     dirty = true;
   }
   return *this;
@@ -618,6 +630,10 @@ bool V4l2Codec::V4l2Bitrate::get()
     v4l2_control ctrl = { V4L2_CID_MPEG_VIDEO_BITRATE, 0 };
     if (driver->getControl(&ctrl) == 0) {
       value = ctrl.value;
+      v4l2_control ctrl_enable = { V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE, 0 };
+      if (driver->getControl(&ctrl_enable) == 0) {
+        enable = ctrl_enable.value;
+      }
       v4l2_control ctrl_mode = { V4L2_CID_MPEG_VIDEO_BITRATE_MODE, 0 };
       if (driver->getControl(&ctrl_mode) == 0) {
         auto it = std::find_if(bitrateModeMapping.begin(), bitrateModeMapping.end(),
@@ -643,6 +659,8 @@ bool V4l2Codec::V4l2Bitrate::set()
       v4l2_control ctrl_mode = { V4L2_CID_MPEG_VIDEO_BITRATE_MODE,
         static_cast<int32_t>(bitrateModeMapping.at(mode)) };
       driver->setControl(&ctrl_mode) == 0;
+      v4l2_control ctrl_enable = { V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE, enable };
+      driver->setControl(&ctrl_enable);
       ret = true;
       dirty = false;
     }

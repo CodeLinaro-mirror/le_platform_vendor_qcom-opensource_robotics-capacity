@@ -21,41 +21,54 @@ public:
   Log() = default;
   ~Log() = default;
 
-  static std::once_flag flag;
+  constexpr static uint32_t ERROR = 0x1;
+  constexpr static uint32_t WARNING = 0x2;
+  constexpr static uint32_t INFO = 0x4;
 
-  static void init()
+  static std::once_flag flag;
+  static uint32_t debug_level;
+
+  static void init() __attribute__((constructor))
   {
     std::call_once(flag, []() {
       google::InitGoogleLogging("video_v4l2");
       google::LogToStderr();
+      char * level = getenv("VIDEO_V4L2_DEBUG");
+      if (level != nullptr)
+        debug_level = strtoul(level, nullptr, 16);
+      else
+        debug_level = ERROR;
     });
   }
 
-  static void logError(const char * fmt, ...)
+  static void logError(const char * file, int line, const char * fmt, ...)
   {
-    init();
-    va_list args;
-    va_start(args, fmt);
-    LOG(ERROR) << format(fmt, args);
-    va_end(args);
+    if (debug_level & ERROR) {
+      va_list args;
+      va_start(args, fmt);
+      google::LogMessage(file, line, google::GLOG_ERROR).stream() << format(fmt, args);
+      va_end(args);
+    }
   }
 
-  static void logWarning(const char * fmt, ...)
+  static void logWarning(const char * file, int line, const char * fmt, ...)
   {
-    init();
-    va_list args;
-    va_start(args, fmt);
-    LOG(WARNING) << format(fmt, args);
-    va_end(args);
+    if (debug_level & WARNING) {
+      va_list args;
+      va_start(args, fmt);
+      google::LogMessage(file, line, google::GLOG_WARNING).stream() << format(fmt, args);
+      va_end(args);
+    }
   }
 
-  static void logInfo(const char * fmt, ...)
+  static void logInfo(const char * file, int line, const char * fmt, ...)
   {
-    init();
-    va_list args;
-    va_start(args, fmt);
-    LOG(INFO) << format(fmt, args);
-    va_end(args);
+    if (debug_level & INFO) {
+      va_list args;
+      va_start(args, fmt);
+      google::LogMessage(file, line, google::GLOG_INFO).stream() << format(fmt, args);
+      va_end(args);
+    }
   }
 
   static std::string format(const char * fmt, std::va_list args)
@@ -72,9 +85,9 @@ public:
   }
 };
 
-#define LOGI(fmt, ...) Log::logInfo(fmt, ##__VA_ARGS__)
-#define LOGW(fmt, ...) Log::logWarning(fmt, ##__VA_ARGS__)
-#define LOGE(fmt, ...) Log::logError(fmt, ##__VA_ARGS__)
+#define LOGI(fmt, ...) Log::logInfo(__FILE__, __LINE__, fmt, ##__VA_ARGS__)
+#define LOGW(fmt, ...) Log::logWarning(__FILE__, __LINE__, fmt, ##__VA_ARGS__)
+#define LOGE(fmt, ...) Log::logError(__FILE__, __LINE__, fmt, ##__VA_ARGS__)
 
 }  // namespace qrb::video_v4l2
 

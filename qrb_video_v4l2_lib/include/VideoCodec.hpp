@@ -57,8 +57,10 @@ struct Profile
   enum : uint32_t
   {
     AVC_BASELINE,
+    AVC_CONSTRAINED_BASELINE,
     AVC_MAIN,
     AVC_HIGH,
+    AVC_CONSTRAINED_HIGH,
 
     HEVC_MAIN,
     HEVC_MAIN10,
@@ -119,6 +121,7 @@ struct Bitrate
 {
   enum Mode
   {
+    OFF,
     CBR,
     VBR,
   };
@@ -126,6 +129,7 @@ struct Bitrate
   constexpr static uint32_t type = Setting::BITRATE;
   int32_t value;
   Mode mode;
+  bool enable;
 };
 
 struct Framerate
