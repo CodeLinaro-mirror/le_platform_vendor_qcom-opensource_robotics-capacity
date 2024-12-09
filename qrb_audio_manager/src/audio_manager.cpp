@@ -116,6 +116,28 @@ uint32_t AudioManager::create_record_stream(uint32_t sample_rate,
   return stream_handle;
 }
 
+uint32_t AudioManager::create_voice_activation_stream(VaInfoStruct * va_info)
+{
+  if (!va_info) {
+    throw std::runtime_error("info for voice activation is null.");
+  }
+
+  auto stream_handle = generate_key();
+  while (streams_.find(stream_handle) != streams_.end()) {
+    stream_handle = generate_key();
+  }
+
+  std::shared_ptr<Stream> stream_ptr(new VoiceActivationStream(va_info));
+
+  if (!stream_ptr->open()) {
+    stream_ptr.reset();
+    throw std::runtime_error("open voice activation stream failed");
+  }
+
+  streams_[stream_handle] = stream_ptr;
+  return stream_handle;
+}
+
 bool AudioManager::start_stream(uint32_t stream_handle)
 {
   auto ret = false;
