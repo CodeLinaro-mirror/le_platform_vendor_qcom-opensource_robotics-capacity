@@ -72,7 +72,6 @@ void V4l2Decoder::setCodecFormat()
 bool V4l2Decoder::reconfigurePort(bool port)
 {
   auto ret = false;
-  state = RECONFIGURING;
   std::unique_lock lk(mutex_);
   cond_.wait(lk, [&] {
     bool result = false;
@@ -81,6 +80,7 @@ bool V4l2Decoder::reconfigurePort(bool port)
     }
     return result;
   });
+  lk.unlock();
   if (port == OUTPUT_PORT) {
     ret = reconfigureOutput();
   }

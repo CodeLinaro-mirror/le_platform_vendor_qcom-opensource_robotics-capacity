@@ -199,6 +199,7 @@ bool V4l2Codec::stopStreaming(bool port)
 bool V4l2Codec::onV4l2BufferDone(v4l2_buffer * buffer)
 {
   bool ret = false;
+  std::unique_lock lk(mutex_);
   auto index = buffer->type == OUTPUT_MPLANE ? OUTPUT_PORT : INPUT_PORT;
   LOGI("%s: received type %d done buffer", __PRETTY_FUNCTION__, buffer->type);
   auto it = buffer_queued_[index].find(buffer->index);
@@ -213,12 +214,16 @@ bool V4l2Codec::onV4l2BufferDone(v4l2_buffer * buffer)
         return true;
       }
     }
+  } else {
+    LOGE("%s: unfound buffer with index %d type %d", __PRETTY_FUNCTION__, buffer->index,
+        buffer->type);
   }
+  lk.unlock();
   if (index == OUTPUT_PORT && buffer->flags & V4L2_BUF_FLAG_CODECCONFIG) {
     feedOutputBuffer();
   }
-  prepareForDispatch(doneBuffer, buffer);
-  if (index == OUTPUT_PORT && state != FLUSHING) {
+  if (index == OUTPUT_PORT && state == STARTED) {
+    prepareForDispatch(doneBuffer, buffer);
     ret = dispatchBuffer(doneBuffer);
   }
 
@@ -230,6 +235,7 @@ bool V4l2Codec::onV4l2EventDone(v4l2_event * event)
   LOGI("onV4l2EventDone: received type %d", event->type);
   if (event->type == V4L2_EVENT_SOURCE_CHANGE &&
       event->u.src_change.changes == V4L2_EVENT_SRC_CH_RESOLUTION) {
+    state = RECONFIGURING;
     auto msg = handler_->obtainMessage(MSG_RECONFIGURE_PORT);
     msg->data = OUTPUT_PORT;
     handler_->sendMessageAsync(msg);
@@ -383,6 +389,7 @@ bool V4l2Codec::queueInputBuffer(const std::shared_ptr<Buffer> & item)
   }
   v4l2_buffer buf = buffer->operator v4l2_buffer();
   buf.type = INPUT_MPLANE;
+  std::lock_guard l(mutex_);
   ret = getDriver()->queueBuf(&buf);
   LOGI("%s: queued index %d buffer type %d", __PRETTY_FUNCTION__, buf.index, buf.type);
   buffer_queued_[INPUT_PORT][buf.index] = buffer;
@@ -399,10 +406,13 @@ bool V4l2Codec::queueOutputBuffer(const std::shared_ptr<Buffer> & item)
   }
   if (not buffer || state == FLUSHING) {
     // A buffer from external source
+    LOGI(
+        "%s: failed with buffer %p state %d", __PRETTY_FUNCTION__, buffer, static_cast<int>(state));
     return false;
   }
   v4l2_buffer buf = buffer->operator v4l2_buffer();
   buf.type = OUTPUT_MPLANE;
+  std::lock_guard l(mutex_);
   ret = getDriver()->queueBuf(&buf);
   LOGI("%s: queued index %d buffer type %d", __PRETTY_FUNCTION__, buf.index, buf.type);
   buffer_queued_[OUTPUT_PORT][buf.index] = buffer;
