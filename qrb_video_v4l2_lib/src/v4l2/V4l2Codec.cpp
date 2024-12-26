@@ -803,6 +803,47 @@ V4l2Codec::V4l2Format::operator MemoryView()
   return view;
 }
 
+V4l2Codec::V4l2Framerate::V4l2Framerate(const std::shared_ptr<V4l2Codec> & instance, bool direction)
+  : Impl(instance, direction)
+{
+  value = 30;
+  dirty = true;
+}
+
+V4l2Codec::V4l2Framerate & V4l2Codec::V4l2Framerate::operator=(Framerate & f)
+{
+  value = f.value;
+  dirty = true;
+  return *this;
+}
+
+V4l2Codec::V4l2Framerate::operator v4l2_streamparm()
+{
+  param.type = direction == INPUT_PORT ? INPUT_MPLANE : OUTPUT_MPLANE;
+  auto & timeperframe =
+      direction == INPUT_PORT ? param.parm.output.timeperframe : param.parm.output.timeperframe;
+  timeperframe.numerator = 1;
+  timeperframe.denominator = value;
+  return param;
+}
+
+bool V4l2Codec::V4l2Framerate::set()
+{
+  bool ret = false;
+  if (auto driver = getDriver()) {
+    v4l2_streamparm reqs = this->operator v4l2_streamparm();
+    if (0 == driver->setParam(&reqs)) {
+      ret = true;
+    }
+  }
+  return ret;
+}
+
+bool V4l2Codec::V4l2Framerate::get()
+{
+  return false;
+}
+
 V4l2Codec::V4l2BufferCount::V4l2BufferCount(const std::shared_ptr<V4l2Codec> & instance,
     bool direction)
   : Impl(instance, direction)

@@ -9,7 +9,6 @@
 #define QRB_VIDEO_V4L2__V4L2CODEC_HPP_
 
 #include <linux/v4l2_vidc_extensions.hpp>
-
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -29,7 +28,8 @@ class EventHandler : public Handler
 {
 public:
   EventHandler(const std::shared_ptr<V4l2Codec> & c, Handler * another)
-    : self(c), Handler(another){};
+    : Handler(another), self(c){};
+
   bool handleMessage(const std::shared_ptr<Message> & msg) override;
 
 private:
@@ -124,17 +124,29 @@ protected:
   constexpr static bool OUTPUT_PORT = false;
 
   void init();
+
   void populateSettings() const;
+
   std::shared_ptr<Buffer> acquireInputBuffer() const;
+
   std::shared_ptr<Buffer> acquireOutputBuffer() const;
+
   bool queueInputBuffer(const std::shared_ptr<Buffer> & item);
+
   bool queueOutputBuffer(const std::shared_ptr<Buffer> & item);
+
   bool feedOutputBuffer();
+
   bool flush(bool input);
+
   bool prepareForDispatch(std::shared_ptr<V4l2Buffer> & buf, v4l2_buffer * vb);
+
   virtual bool drain();
+
   virtual bool reconfigurePort(bool port);
+
   virtual bool startStreaming(bool port);
+
   virtual bool stopStreaming(bool port);
 
   friend class EventHandler;
@@ -282,11 +294,13 @@ protected:
 
     V4l2Framerate & operator=(Framerate & f);
 
-    explicit operator v4l2_streamparm() const;
+    explicit operator v4l2_streamparm();
 
     bool set() override;
 
     bool get() override;
+
+    v4l2_streamparm param;
   };
 
   struct V4l2BufferCount : BufferCount, Impl
