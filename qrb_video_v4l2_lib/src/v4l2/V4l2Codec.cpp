@@ -165,9 +165,11 @@ bool V4l2Codec::pause()
 bool V4l2Codec::flush(bool input)
 {
   if (state == STARTED || state == RECONFIGURING) {
+    State old_state = state;
     state = FLUSHING;
     auto index = input ? INPUT_PORT : OUTPUT_PORT;
     stopStreaming(index);
+    state = old_state;
   }
   return true;
 }
@@ -207,16 +209,23 @@ bool V4l2Codec::onV4l2BufferDone(v4l2_buffer * buffer)
   if (it != buffer_queued_[index].end()) {
     doneBuffer = it->second;
     buffer_queued_[index].erase(it);
-    if (buffer_queued_[index].empty() && state == RECONFIGURING) {
+    if (state == RECONFIGURING || state == FLUSHING) {
       // Queue buffers all returned back
-      cond_.notify_one();
       if (buffer->flags & V4L2_BUF_FLAG_LAST) {
-        return true;
+        LOGI("V4L2_BUF_FLAG_LAST received on index %d", index);
+        flush(index);
+        if (!buffer_queued_[index].empty()) {
+          LOGI("pending queued buffer %d in driver, release all", buffer_queued_[index].size());
+          buffer_queued_[index].clear();
+        }
+        emptied_.set_value(true);
       }
+      return true;
     }
   } else {
     LOGE("%s: unfound buffer with index %d type %d", __PRETTY_FUNCTION__, buffer->index,
         buffer->type);
+    return false;
   }
   lk.unlock();
   if (index == OUTPUT_PORT && buffer->flags & V4L2_BUF_FLAG_CODECCONFIG) {

@@ -117,7 +117,7 @@ protected:
   std::shared_ptr<BufferPool> outputPool;
   std::array<std::map<uint32_t, std::shared_ptr<V4l2Buffer> >, 2> buffer_queued_;
   std::mutex mutex_;
-  std::condition_variable cond_;
+  std::promise<bool> emptied_;
   std::shared_ptr<EventHandler> handler_;
 
   constexpr static bool INPUT_PORT = true;

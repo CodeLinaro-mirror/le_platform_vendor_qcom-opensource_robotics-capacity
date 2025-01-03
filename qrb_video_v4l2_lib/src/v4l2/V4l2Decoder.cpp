@@ -72,15 +72,7 @@ void V4l2Decoder::setCodecFormat()
 bool V4l2Decoder::reconfigurePort(bool port)
 {
   auto ret = false;
-  std::unique_lock lk(mutex_);
-  cond_.wait(lk, [&] {
-    bool result = false;
-    if (buffer_queued_[port].empty()) {
-      result = true;
-    }
-    return result;
-  });
-  lk.unlock();
+  emptied_.get_future().get();
   if (port == OUTPUT_PORT) {
     ret = reconfigureOutput();
   }
@@ -89,7 +81,6 @@ bool V4l2Decoder::reconfigurePort(bool port)
 
 bool V4l2Decoder::reconfigureOutput()
 {
-  flush(OUTPUT_PORT);
   get<V4l2Format>(OUTPUT_PORT)->get();
   prepareBufferPool<DmabufAllocator>(OUTPUT_PORT);
   startStreaming(OUTPUT_PORT);

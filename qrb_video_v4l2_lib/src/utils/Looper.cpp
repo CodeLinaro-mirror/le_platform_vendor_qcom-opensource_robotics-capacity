@@ -44,9 +44,8 @@ void Looper::loop()
 {
   while (running) {
     std::unique_lock lk(lock);
-    if (messages.empty()) {
+    while (messages.empty()) {
       cv.wait_for(lk, std::chrono::milliseconds(10));
-      continue;
     }
 
     auto msg = messages.front();
