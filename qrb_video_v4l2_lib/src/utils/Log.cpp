@@ -10,4 +10,5 @@
 namespace qrb::video_v4l2
 {
 std::once_flag Log::flag;
-};
+uint32_t Log::debug_level;
+};  // namespace qrb::video_v4l2
