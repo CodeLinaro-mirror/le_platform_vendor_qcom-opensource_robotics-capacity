@@ -6,6 +6,7 @@
 */
 
 #include "V4l2Encoder.hpp"
+
 #include "Memory.hpp"
 
 namespace qrb::video_v4l2
@@ -46,6 +47,11 @@ bool V4l2Encoder::configure(const Setting & s)
       auto resolution = std::any_cast<Resolution>(s.data);
       auto r = get<V4l2Format>(s.type);
       *r = resolution;
+    } break;
+    case Setting::FRAMERATE: {
+      auto framerate = std::any_cast<Framerate>(s.data);
+      auto setting = get<V4l2Framerate>(OUTPUT_PORT);
+      *setting = framerate;
     } break;
   }
   return V4l2Codec::configure(s);

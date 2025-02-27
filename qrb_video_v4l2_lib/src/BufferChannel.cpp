@@ -33,7 +33,7 @@ bool BufferChannel::dispatchBuffer(const std::shared_ptr<Buffer> & item)
 {
   auto msg = this->obtainMessage(MSG_DISPATCH_BUFFER);
   msg->data = item;
-  return this->sendMessage(msg);
+  return this->sendMessageAsync(msg);
 }
 
 bool BufferChannel::configure(const Setting & s)

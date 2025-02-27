@@ -165,9 +165,11 @@ bool V4l2Codec::pause()
 bool V4l2Codec::flush(bool input)
 {
   if (state == STARTED || state == RECONFIGURING) {
+    State old_state = state;
     state = FLUSHING;
     auto index = input ? INPUT_PORT : OUTPUT_PORT;
     stopStreaming(index);
+    state = old_state;
   }
   return true;
 }
@@ -207,16 +209,23 @@ bool V4l2Codec::onV4l2BufferDone(v4l2_buffer * buffer)
   if (it != buffer_queued_[index].end()) {
     doneBuffer = it->second;
     buffer_queued_[index].erase(it);
-    if (buffer_queued_[index].empty() && state == RECONFIGURING) {
+    if (state == RECONFIGURING || state == FLUSHING) {
       // Queue buffers all returned back
-      cond_.notify_one();
       if (buffer->flags & V4L2_BUF_FLAG_LAST) {
-        return true;
+        LOGI("V4L2_BUF_FLAG_LAST received on index %d", index);
+        flush(index);
+        if (!buffer_queued_[index].empty()) {
+          LOGI("pending queued buffer %d in driver, release all", buffer_queued_[index].size());
+          buffer_queued_[index].clear();
+        }
+        emptied_.set_value(true);
       }
+      return true;
     }
   } else {
     LOGE("%s: unfound buffer with index %d type %d", __PRETTY_FUNCTION__, buffer->index,
         buffer->type);
+    return false;
   }
   lk.unlock();
   if (index == OUTPUT_PORT && buffer->flags & V4L2_BUF_FLAG_CODECCONFIG) {
@@ -801,6 +810,47 @@ V4l2Codec::V4l2Format::operator MemoryView()
   }
 
   return view;
+}
+
+V4l2Codec::V4l2Framerate::V4l2Framerate(const std::shared_ptr<V4l2Codec> & instance, bool direction)
+  : Impl(instance, direction)
+{
+  value = 30;
+  dirty = true;
+}
+
+V4l2Codec::V4l2Framerate & V4l2Codec::V4l2Framerate::operator=(Framerate & f)
+{
+  value = f.value;
+  dirty = true;
+  return *this;
+}
+
+V4l2Codec::V4l2Framerate::operator v4l2_streamparm()
+{
+  param.type = direction == INPUT_PORT ? INPUT_MPLANE : OUTPUT_MPLANE;
+  auto & timeperframe =
+      direction == INPUT_PORT ? param.parm.output.timeperframe : param.parm.output.timeperframe;
+  timeperframe.numerator = 1;
+  timeperframe.denominator = value;
+  return param;
+}
+
+bool V4l2Codec::V4l2Framerate::set()
+{
+  bool ret = false;
+  if (auto driver = getDriver()) {
+    v4l2_streamparm reqs = this->operator v4l2_streamparm();
+    if (0 == driver->setParam(&reqs)) {
+      ret = true;
+    }
+  }
+  return ret;
+}
+
+bool V4l2Codec::V4l2Framerate::get()
+{
+  return false;
 }
 
 V4l2Codec::V4l2BufferCount::V4l2BufferCount(const std::shared_ptr<V4l2Codec> & instance,
