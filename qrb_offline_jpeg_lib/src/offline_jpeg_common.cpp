@@ -42,11 +42,11 @@ bool OfflineJPEG::JPEGCreate(unsigned int width,
   jpeg_params.process_mode = 0;
   jpeg_params.in_buffer.width = width;
   jpeg_params.in_buffer.height = height;
-  jpeg_params.in_buffer.format = qmmf::recorder::VideoFormat::kNV12;
+  jpeg_params.in_buffer.format = ChiStreamFormatImplDefined;
 
   jpeg_params.out_buffer.width = width;
   jpeg_params.out_buffer.height = height;
-  jpeg_params.out_buffer.format = qmmf::recorder::VideoFormat::kJPEG;
+  jpeg_params.out_buffer.format = ChiStreamFormatBlob;
 
   if (!recorder_) {
     return false;
